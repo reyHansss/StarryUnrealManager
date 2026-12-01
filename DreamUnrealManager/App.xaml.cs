@@ -146,9 +146,6 @@ public partial class App : Application
 
         await App.GetService<IActivationService>().ActivateAsync(args);
 
-        var opt = ThemeService.Load();
-        ThemeService.ApplyToWindow(App.MainWindow, opt);
-
         await RepositoryService.LoadAsync();
 
         UiDispatcherService.Initialize(MainWindow);

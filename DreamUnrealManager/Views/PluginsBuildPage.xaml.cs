@@ -1,5 +1,6 @@
 ﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using System.Diagnostics;
@@ -41,6 +42,11 @@ namespace DreamUnrealManager.Views
         private bool _isPageInitialized = false;
         private bool _isInitializingPage = false;
         private const int MaxTerminalLines = 5000;
+        private readonly SolidColorBrush _terminalMutedBrush;
+        private readonly SolidColorBrush _terminalStatusBrush;
+        private readonly SolidColorBrush _terminalSuccessBrush;
+        private readonly SolidColorBrush _terminalWarningBrush;
+        private readonly SolidColorBrush _terminalErrorBrush;
 
         private static readonly System.Text.RegularExpressions.Regex BuildActionProgressRegex =
             new(@"\[(\d+)\/(\d+)\]", System.Text.RegularExpressions.RegexOptions.Compiled);
@@ -167,6 +173,11 @@ namespace DreamUnrealManager.Views
         public PluginsBuildPage()
         {
             this.InitializeComponent();
+            _terminalMutedBrush = CreateTerminalBrush(TerminalEmptyState);
+            _terminalStatusBrush = CreateTerminalBrush(TerminalStatusColor);
+            _terminalSuccessBrush = CreateTerminalBrush(TerminalSuccessColor);
+            _terminalWarningBrush = CreateTerminalBrush(TerminalWarningColor);
+            _terminalErrorBrush = CreateTerminalBrush(TerminalErrorColor);
             NavigationCacheMode = NavigationCacheMode.Required;
             _engineManager = EngineManagerService.Instance;
             this.Loaded += PluginsBuildPage_Loaded;
@@ -251,7 +262,7 @@ namespace DreamUnrealManager.Views
                 // 页面加载完成后显示欢迎消息
                 WriteToTerminal("插件构建页面已就绪", TerminalMessageType.Success);
 
-                TerminalOutput.FontFamily = new FontFamily(SettingsService.Get("Console.Font", "Consolas"));
+                TerminalEmptyState.FontFamily = TerminalOutput.FontFamily = new FontFamily(SettingsService.Get("Console.Font", "Consolas"));
                 WriteToTerminal("Powered by Dream Moon. © 2025", TerminalMessageType.Info);
             }
             catch (Exception ex)
@@ -412,7 +423,19 @@ namespace DreamUnrealManager.Views
             Success,
             Warning,
             Error,
-            Command
+            Status
+        }
+
+        // 每种颜色仅绑定一次，已经写入的日志行也会随主题更新。
+        private static SolidColorBrush CreateTerminalBrush(TextBlock source)
+        {
+            var brush = new SolidColorBrush();
+            BindingOperations.SetBinding(brush, SolidColorBrush.ColorProperty, new Binding
+            {
+                Source = source,
+                Path = new PropertyPath("Foreground.Color")
+            });
+            return brush;
         }
 
         private void OnConsoleOutputReceived(string line)
@@ -463,35 +486,25 @@ namespace DreamUnrealManager.Views
                     var timestamp = DateTime.Now.ToString("HH:mm:ss");
                     var paragraph = new Paragraph();
 
-                    // 添加时间戳
-                    var timeRun = new Run { Text = $"[{timestamp}] " };
-                    timeRun.Foreground = new SolidColorBrush(Colors.Gray);
-                    paragraph.Inlines.Add(timeRun);
+                    paragraph.Inlines.Add(new Run { Text = $"[{timestamp}] ", Foreground = _terminalMutedBrush });
 
-                    // 根据消息类型设置颜色
                     var messageRun = new Run { Text = message };
-                    switch (messageType)
+                    var brush = messageType switch
                     {
-                        case TerminalMessageType.Success:
-                            messageRun.Foreground = new SolidColorBrush(Colors.LightGreen);
-                            break;
-                        case TerminalMessageType.Warning:
-                            messageRun.Foreground = new SolidColorBrush(Colors.Yellow);
-                            break;
-                        case TerminalMessageType.Error:
-                            messageRun.Foreground = new SolidColorBrush(Colors.LightCoral);
-                            break;
-                        case TerminalMessageType.Command:
-                            messageRun.Foreground = new SolidColorBrush(Colors.Cyan);
-                            break;
-                        default:
-                            messageRun.Foreground = new SolidColorBrush(Colors.LightGray);
-                            break;
+                        TerminalMessageType.Status => _terminalStatusBrush,
+                        TerminalMessageType.Success => _terminalSuccessBrush,
+                        TerminalMessageType.Warning => _terminalWarningBrush,
+                        TerminalMessageType.Error => _terminalErrorBrush,
+                        _ => null
+                    };
+                    if (brush != null)
+                    {
+                        messageRun.Foreground = brush;
                     }
-
                     paragraph.Inlines.Add(messageRun);
 
                     TerminalOutput.Blocks.Add(paragraph);
+                    TerminalEmptyState.Visibility = Visibility.Collapsed;
                     TrimTerminalLinesIfNeeded();
 
                     // 检查是否包含错误或警告
@@ -879,10 +892,9 @@ namespace DreamUnrealManager.Views
                 {
                     TerminalOutput.Blocks.Clear();
                     var paragraph = new Paragraph();
-                    var run = new Run { Text = "终端已清空" };
-                    run.Foreground = new SolidColorBrush(Colors.Green);
-                    paragraph.Inlines.Add(run);
+                    paragraph.Inlines.Add(new Run { Text = "终端已清空", Foreground = _terminalStatusBrush });
                     TerminalOutput.Blocks.Add(paragraph);
+                    TerminalEmptyState.Visibility = Visibility.Collapsed;
                 }
                 catch (Exception ex)
                 {
@@ -1066,7 +1078,7 @@ namespace DreamUnrealManager.Views
             // 更新导航栏状态：开始构建
             UpdateNavigationStatus(true, 1, "插件构建中...");
 
-            WriteToTerminal("=== 开始插件构建 ===", TerminalMessageType.Success);
+            WriteToTerminal("=== 开始插件构建 ===", TerminalMessageType.Status);
 
             // 显示插件详细信息
             if (_currentPluginInfo != null)
@@ -1300,7 +1312,7 @@ namespace DreamUnrealManager.Views
 
             var command = BuildRunUATCommand(engine);
             var arguments = BuildRunUATArguments(engine);
-            WriteToTerminal($"执行命令: {command}", TerminalMessageType.Command);
+            WriteToTerminal($"执行命令: {command}", TerminalMessageType.Status);
 
             UpdateCurrentEngineInfo(engine, "启动 UAT 构建进程");
             UpdateBuildProgress(5, "启动构建进程");
@@ -1678,7 +1690,7 @@ namespace DreamUnrealManager.Views
                             // 只有在页面完全加载后才显示调整消息
                             if (this.IsLoaded)
                             {
-                                WriteToTerminal($"终端高度已调整为 {height}px", TerminalMessageType.Info);
+                                WriteToTerminal($"终端高度已调整为 {height}px", TerminalMessageType.Status);
                             }
                         }
                     }

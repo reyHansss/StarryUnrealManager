@@ -5,13 +5,32 @@
     xmlns:helpers="using:DreamUnrealManager.Helpers"
     Loaded="OnLoaded">
 
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <StaticResource x:Key="ShellBackgroundColor" ResourceKey="SolidBackgroundFillColorBase" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <StaticResource x:Key="ShellBackgroundColor" ResourceKey="SolidBackgroundFillColorBase" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <StaticResource x:Key="ShellBackgroundColor" ResourceKey="SystemColorWindowColor" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Page.Resources>
+
     <Page.Background>
-        <ImageBrush ImageSource="../Assets/wallhaven-x6vkvd.png"
-                    Stretch="UniformToFill"
-                    Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
+        <SolidColorBrush Color="{ThemeResource ShellBackgroundColor}" />
     </Page.Background>
 
     <Grid>
+        <Grid.Background>
+            <ImageBrush ImageSource="../Assets/wallhaven-x6vkvd.png"
+                        Stretch="UniformToFill"
+                        Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
+        </Grid.Background>
         <Grid x:Name="AppTitleBar"
               Canvas.ZIndex="1"
               Height="{Binding ElementName=NavigationViewControl, Path=CompactPaneLength}"
@@ -99,7 +118,9 @@
 
             <Grid>
                 <Grid.Background>
-                    <AcrylicBrush TintOpacity="{x:Bind ViewModel.AcrylicSettings.TintOpacity, Mode=OneWay}"
+                    <AcrylicBrush TintColor="{ThemeResource ShellBackgroundColor}"
+                                  FallbackColor="{ThemeResource ShellBackgroundColor}"
+                                  TintOpacity="{x:Bind ViewModel.AcrylicSettings.TintOpacity, Mode=OneWay}"
                                   TintLuminosityOpacity="{x:Bind ViewModel.AcrylicSettings.TintLuminosityOpacity, Mode=OneWay}" />
                 </Grid.Background>
                 <Frame x:Name="NavigationFrame">

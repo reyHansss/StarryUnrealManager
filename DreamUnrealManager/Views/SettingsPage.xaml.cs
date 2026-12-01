@@ -121,14 +121,7 @@ namespace DreamUnrealManager.Views
 
         private void OnLoaded_SyncThemeSelection()
         {
-            var current = ThemeService.Load(); // System/Light/Dark
-            var tag = current switch
-            {
-                AppThemeOption.Light => "Light",
-                AppThemeOption.Dark => "Dark",
-                _ => "Default"
-            };
-            SelectComboItemByTag(tag);
+            SelectComboItemByTag(ViewModel.ElementTheme.ToString());
         }
 
         private void IdePathTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -687,20 +680,10 @@ namespace DreamUnrealManager.Views
 
         private void ThemeMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (ThemeModeComboBox?.SelectedItem is not ComboBoxItem item) return;
-            var tag = item.Tag as string;
-            if (string.IsNullOrWhiteSpace(tag)) return;
-
-            var opt = tag switch
+            if (ThemeModeComboBox?.SelectedItem is ComboBoxItem item && Enum.TryParse<ElementTheme>(item.Tag as string, out var theme))
             {
-                "Light" => AppThemeOption.Light,
-                "Dark" => AppThemeOption.Dark,
-                _ => AppThemeOption.System, // "Default"
-            };
-
-            // 保存并全局应用
-            ThemeService.Save(opt);
-            ThemeService.ApplyToWindow(App.MainWindow, opt);
+                ViewModel.SwitchThemeCommand.Execute(theme);
+            }
         }
 
         private void SelectComboItemByTag(string tag)

@@ -6,6 +6,46 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="TerminalSurfaceBrush" Color="#F5F7F9" />
+                    <SolidColorBrush x:Key="TerminalHeaderBrush" Color="#EDF1F4" />
+                    <SolidColorBrush x:Key="TerminalBorderBrush" Color="#D5DCE3" />
+                    <SolidColorBrush x:Key="TerminalTextBrush" Color="#242C34" />
+                    <SolidColorBrush x:Key="TerminalMutedBrush" Color="#526170" />
+                    <SolidColorBrush x:Key="TerminalStatusBrush" Color="#405C75" />
+                    <SolidColorBrush x:Key="TerminalSuccessBrush" Color="#226540" />
+                    <SolidColorBrush x:Key="TerminalWarningBrush" Color="#7A4F05" />
+                    <SolidColorBrush x:Key="TerminalErrorBrush" Color="#A12D3D" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="TerminalSurfaceBrush" Color="#202428" />
+                    <SolidColorBrush x:Key="TerminalHeaderBrush" Color="#2A2F35" />
+                    <SolidColorBrush x:Key="TerminalBorderBrush" Color="#3D454D" />
+                    <SolidColorBrush x:Key="TerminalTextBrush" Color="#E2E7EB" />
+                    <SolidColorBrush x:Key="TerminalMutedBrush" Color="#A0ADB8" />
+                    <SolidColorBrush x:Key="TerminalStatusBrush" Color="#A5BED6" />
+                    <SolidColorBrush x:Key="TerminalSuccessBrush" Color="#85CCA0" />
+                    <SolidColorBrush x:Key="TerminalWarningBrush" Color="#E8BD71" />
+                    <SolidColorBrush x:Key="TerminalErrorBrush" Color="#F2A0A6" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="TerminalSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="TerminalHeaderBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="TerminalBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TerminalTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TerminalMutedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TerminalStatusBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TerminalSuccessBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TerminalWarningBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TerminalErrorBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Page.Resources>
+
     <Grid x:Name="ContentArea">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="24" Spacing="16">
@@ -405,83 +445,108 @@
                 </Border>
 
                 <!-- 内置终端和日志 -->
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="12">
+                <StackPanel Spacing="12">
+                    <Border Background="{ThemeResource TerminalSurfaceBrush}"
+                            BorderBrush="{ThemeResource TerminalBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
                         <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                            <TextBlock Text="构建终端"
-                                       Style="{StaticResource SubtitleTextBlockStyle}"
-                                       VerticalAlignment="Center" />
+                            <Grid Background="{ThemeResource TerminalHeaderBrush}"
+                                  BorderBrush="{ThemeResource TerminalBorderBrush}"
+                                  BorderThickness="0,0,0,1"
+                                  CornerRadius="7,7,0,0"
+                                  Padding="16,4,8,4"
+                                  ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
 
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                <ComboBox x:Name="TerminalSizeComboBox"
-                                          PlaceholderText="终端高度"
-                                          MinWidth="100"
-                                          SelectionChanged="TerminalSizeComboBox_SelectionChanged">
-                                    <ComboBoxItem Content="小 (200px)" Tag="200" />
-                                    <ComboBoxItem Content="中 (400px)" Tag="400" />
-                                    <ComboBoxItem Content="大 (800px)" Tag="800" IsSelected="True" />
-                                    <ComboBoxItem Content="超大 (1200px)" Tag="1200" />
-                                    <ComboBoxItem Content="巨大 (1800px)" Tag="1800" />
-                                </ComboBox>
-                                <Button Content="清空终端"
-                                        Click="ClearTerminal_Click" />
-                                <Button x:Name="ExportLogButton"
-                                        Content="导出日志"
-                                        Click="ExportLog_Click" />
-                                <Button x:Name="ScrollToBottomButton"
-                                        Content="滚动到底部"
-                                        Click="ScrollToBottom_Click" />
-                            </StackPanel>
-                        </Grid>
+                                <TextBlock Text="构建终端"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           FontSize="16"
+                                           VerticalAlignment="Center"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <CommandBar Grid.Column="1"
+                                            Background="Transparent"
+                                            DefaultLabelPosition="Right"
+                                            HorizontalAlignment="Right">
+                                    <CommandBar.Content>
+                                        <ComboBox x:Name="TerminalSizeComboBox"
+                                                  AutomationProperties.Name="终端高度"
+                                                  MinWidth="110"
+                                                  Margin="0,8,8,0"
+                                                  VerticalAlignment="Top"
+                                                  SelectionChanged="TerminalSizeComboBox_SelectionChanged">
+                                            <ComboBoxItem Content="小 (200px)" Tag="200" />
+                                            <ComboBoxItem Content="中 (400px)" Tag="400" IsSelected="True" />
+                                            <ComboBoxItem Content="大 (800px)" Tag="800" />
+                                            <ComboBoxItem Content="超大 (1200px)" Tag="1200" />
+                                            <ComboBoxItem Content="巨大 (1800px)" Tag="1800" />
+                                        </ComboBox>
+                                    </CommandBar.Content>
+                                    <AppBarButton Icon="Delete" Label="清空终端" Click="ClearTerminal_Click" />
+                                    <AppBarButton Icon="Save" Label="导出日志" Click="ExportLog_Click" />
+                                    <AppBarButton Label="滚动到底部" Click="ScrollToBottom_Click">
+                                        <AppBarButton.Icon>
+                                            <FontIcon Glyph="&#xE70D;" />
+                                        </AppBarButton.Icon>
+                                    </AppBarButton>
+                                </CommandBar>
+                            </Grid>
 
-                        <!-- 终端输出 -->
-                        <Border BorderThickness="1"
-                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                CornerRadius="8">
                             <ScrollViewer x:Name="TerminalScrollViewer"
-                                          CornerRadius="8"
+                                          Grid.Row="1"
                                           Height="400"
                                           ZoomMode="Disabled"
                                           HorizontalScrollBarVisibility="Auto"
                                           VerticalScrollBarVisibility="Auto"
-                                          Padding="10">
-                                <ScrollViewer.Background>
-                                    <AcrylicBrush TintOpacity="0.5" TintColor="Black"></AcrylicBrush>
-                                </ScrollViewer.Background>
-                                <RichTextBlock x:Name="TerminalOutput"
+                                          Padding="16,12">
+                                <Grid>
+                                    <RichTextBlock x:Name="TerminalOutput"
+                                                   FontFamily="Consolas"
+                                                   FontSize="15"
+                                                   LineHeight="23"
+                                                   Foreground="{ThemeResource TerminalTextBrush}"
+                                                   IsTextSelectionEnabled="True" />
+                                    <TextBlock x:Name="TerminalEmptyState"
+                                               Text="等待开始构建..."
                                                FontFamily="Consolas"
-                                               FontSize="17"
-                                               Foreground="LightGray"
-                                               IsTextSelectionEnabled="True">
-                                    <Paragraph>
-                                        <Run Foreground="Green">等待开始构建...</Run>
-                                    </Paragraph>
-                                </RichTextBlock>
+                                               FontSize="15"
+                                               LineHeight="23"
+                                               Foreground="{ThemeResource TerminalMutedBrush}" />
+                                    <Grid Visibility="Collapsed">
+                                        <TextBlock x:Name="TerminalStatusColor" Foreground="{ThemeResource TerminalStatusBrush}" />
+                                        <TextBlock x:Name="TerminalSuccessColor" Foreground="{ThemeResource TerminalSuccessBrush}" />
+                                        <TextBlock x:Name="TerminalWarningColor" Foreground="{ThemeResource TerminalWarningBrush}" />
+                                        <TextBlock x:Name="TerminalErrorColor" Foreground="{ThemeResource TerminalErrorBrush}" />
+                                    </Grid>
+                                </Grid>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+
+                    <!-- 构建命令预览 -->
+                    <StackPanel x:Name="CommandPreviewPanel" Spacing="6" Visibility="Collapsed">
+                        <TextBlock Text="将要执行的命令:"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <Border Style="{StaticResource SubCardStyle}">
+                            <ScrollViewer MaxHeight="100" VerticalScrollBarVisibility="Auto">
+                                <TextBlock x:Name="CommandPreviewText"
+                                           FontFamily="Consolas"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           IsTextSelectionEnabled="True" />
                             </ScrollViewer>
                         </Border>
-
-                        <!-- 构建命令预览 -->
-                        <StackPanel x:Name="CommandPreviewPanel" Spacing="6" Visibility="Collapsed">
-                            <TextBlock Text="将要执行的命令:"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <Border Style="{StaticResource SubCardStyle}">
-                                <ScrollViewer MaxHeight="100" VerticalScrollBarVisibility="Auto">
-                                    <TextBlock x:Name="CommandPreviewText"
-                                               FontFamily="Consolas"
-                                               FontSize="11"
-                                               TextWrapping="Wrap"
-                                               IsTextSelectionEnabled="True" />
-                                </ScrollViewer>
-                            </Border>
-                        </StackPanel>
                     </StackPanel>
-                </Border>
+                </StackPanel>
 
                 <!-- 操作按钮 -->
                 <StackPanel Orientation="Horizontal"

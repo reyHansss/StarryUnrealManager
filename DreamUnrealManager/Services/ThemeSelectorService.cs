@@ -1,64 +1,46 @@
 ﻿using DreamUnrealManager.Contracts.Services;
-using DreamUnrealManager.Helpers;
 using Microsoft.UI.Xaml;
 
 namespace DreamUnrealManager.Services;
 
 public class ThemeSelectorService : IThemeSelectorService
 {
-    private const string SettingsKey = "AppBackgroundRequestedTheme";
+    private const string SettingsKey = "App.Theme";
+    private const string LegacySettingsKey = "AppBackgroundRequestedTheme";
 
-    public ElementTheme Theme
+    public ElementTheme Theme { get; private set; }
+
+    public Task InitializeAsync()
     {
-        get;
-        set;
-    } = ElementTheme.Default;
-
-
-    public ThemeSelectorService()
-    {
-    }
-
-    public async Task InitializeAsync()
-    {
-        Theme = LoadThemeFromSettingsAsync();
-        await Task.CompletedTask;
+        // ElementTheme preserves the existing numeric System / Light / Dark settings (0 / 1 / 2).
+        var saved = SettingsService.Get<ElementTheme?>(SettingsKey);
+        if (!saved.HasValue && Enum.TryParse<ElementTheme>(SettingsService.Get<string>(LegacySettingsKey), out var legacy))
+        {
+            saved = legacy;
+        }
+        Theme = saved switch
+        {
+            ElementTheme.Light => ElementTheme.Light,
+            ElementTheme.Dark => ElementTheme.Dark,
+            _ => ElementTheme.Default
+        };
+        return Task.CompletedTask;
     }
 
     public async Task SetThemeAsync(ElementTheme theme)
     {
         Theme = theme;
-
         await SetRequestedThemeAsync();
-        SaveThemeInSettingsAsync(Theme);
+        SettingsService.Set(SettingsKey, Theme);
     }
 
-    public async Task SetRequestedThemeAsync()
+    public Task SetRequestedThemeAsync()
     {
         if (App.MainWindow.Content is FrameworkElement rootElement)
         {
             rootElement.RequestedTheme = Theme;
-
-            TitleBarHelper.UpdateTitleBar(Theme);
         }
 
-        await Task.CompletedTask;
-    }
-
-    private ElementTheme LoadThemeFromSettingsAsync()
-    {
-        var themeName = SettingsService.Get<string>(SettingsKey);
-
-        if (Enum.TryParse(themeName, out ElementTheme cacheTheme))
-        {
-            return cacheTheme;
-        }
-
-        return ElementTheme.Default;
-    }
-
-    private void SaveThemeInSettingsAsync(ElementTheme theme)
-    {
-        SettingsService.Set(SettingsKey, theme.ToString());
+        return Task.CompletedTask;
     }
 }
