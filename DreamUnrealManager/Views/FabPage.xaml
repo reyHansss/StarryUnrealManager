@@ -17,8 +17,9 @@
                     <ComboBox x:Name="AssetPicker" Header="授权资产" DisplayMemberPath="Name"
                               HorizontalAlignment="Stretch" SelectionChanged="Asset_Changed" />
                     <ComboBox x:Name="VersionPicker" Header="UE 版本" SelectionChanged="Version_Changed" />
-                    <Button x:Name="FolderButton" Content="选择保存目录" Click="Folder_Click" />
+                    <TextBlock x:Uid="Fab_DownloadFolder" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <TextBlock x:Name="FolderLabel" TextWrapping="Wrap" />
+                    <Button x:Name="FolderButton" x:Uid="Fab_OpenSettings" Click="OpenSettings_Click" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Name="DownloadButton" Content="下载 TAR" Click="Download_Click" />
                         <Button x:Name="CancelButton" Content="取消" Click="Cancel_Click" />
@@ -30,7 +31,23 @@
             </ScrollViewer>
         </PivotItem>
         <PivotItem x:Name="WebTab" Header="Fab 网页">
-            <WebView2 x:Name="FabWebView" />
+            <Grid RowDefinitions="Auto,*">
+                <StackPanel Margin="24,8,24,12" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="PromotionPreviewButton" Content="读取当期限免" Click="PromotionPreview_Click" />
+                        <Button x:Name="PromotionContinueButton" Content="开始领取" Click="PromotionContinue_Click" IsEnabled="False" />
+                        <Button x:Name="PromotionPauseButton" Content="暂停" Click="PromotionPause_Click" IsEnabled="False" />
+                        <Button x:Name="PromotionSkipButton" Content="跳过本项" Click="PromotionSkip_Click" IsEnabled="False" />
+                    </StackPanel>
+                    <TextBlock x:Name="PromotionStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                               Text="先读取当期限免并核对名单。折扣商品请在 Fab 官方页面完成独立零元结算。" />
+                    <TextBlock x:Name="PromotionSummary" TextWrapping="Wrap" />
+                    <ScrollViewer MaxHeight="108" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <TextBlock x:Name="PromotionItems" TextWrapping="Wrap" />
+                    </ScrollViewer>
+                </StackPanel>
+                <WebView2 x:Name="FabWebView" Grid.Row="1" />
+            </Grid>
         </PivotItem>
     </Pivot>
 </Page>

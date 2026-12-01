@@ -113,10 +113,7 @@ namespace DreamUnrealManager.ViewModels
 
         public string GetStorePath()
         {
-            var root = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "DreamUnrealManager");
-            return Path.Combine(root, StoreFileName);
+            return Path.Combine(ConfigBackupService.ConfigDirectory, StoreFileName);
         }
 
         public async Task AddEngineAsync(string engineRootPath)

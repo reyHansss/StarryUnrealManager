@@ -17,6 +17,13 @@
                            Style="{StaticResource TitleTextBlockStyle}"
                            Margin="0,0,0,4" />
 
+                <controls:SettingsCard x:Name="FabDownloadFolderCard" x:Uid="Settings_FabDownloadFolder" ContentAlignment="Vertical">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8B7;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <Button x:Name="FabDownloadFolderButton" x:Uid="Settings_FabChooseFolder" Click="FabDownloadFolder_Click" />
+                </controls:SettingsCard>
+
                 <!-- ===================== IDE ===================== -->
                 <TextBlock Text="IDE"
                            Style="{StaticResource SubtitleTextBlockStyle}" />

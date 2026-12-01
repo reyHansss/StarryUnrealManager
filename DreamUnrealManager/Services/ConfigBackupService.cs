@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Threading.Tasks;
+using DreamUnrealManager.Helpers;
 
 namespace DreamUnrealManager.Services
 {
@@ -35,7 +36,7 @@ namespace DreamUnrealManager.Services
         };
 
         public static string ConfigDirectory => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            RuntimeHelper.LocalApplicationData,
             "DreamUnrealManager");
 
         public static string SuggestFileName() =>

@@ -32,8 +32,7 @@ namespace DreamUnrealManager.Services
 
         public EngineManagerService()
         {
-            var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var appFolder = Path.Combine(appDataPath, "DreamUnrealManager");
+            var appFolder = ConfigBackupService.ConfigDirectory;
             Directory.CreateDirectory(appFolder);
             _configFilePath = Path.Combine(appFolder, "engines.json");
 

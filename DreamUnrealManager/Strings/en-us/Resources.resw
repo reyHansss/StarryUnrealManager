@@ -85,4 +85,25 @@
   <data name="Shell_FabCompliance.Content" xml:space="preserve">
         <value>Fab Compliance</value>
   </data>
+  <data name="Settings_FabDownloadFolder.Header" xml:space="preserve">
+    <value>Fab download folder</value>
+  </data>
+  <data name="Settings_FabChooseFolder.Content" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="Fab_DownloadFolder.Text" xml:space="preserve">
+    <value>Download folder</value>
+  </data>
+  <data name="Fab_OpenSettings.Content" xml:space="preserve">
+    <value>Open settings</value>
+  </data>
+  <data name="Fab_FolderNotSet" xml:space="preserve">
+    <value>Choose a Fab download folder in Settings.</value>
+  </data>
+  <data name="Fab_ChooseFolder" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="Fab_SaveFolderError" xml:space="preserve">
+    <value>Could not save the Fab download folder</value>
+  </data>
 </root>

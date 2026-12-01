@@ -79,7 +79,8 @@
         <ProjectCapability Include="Msix"/>
     </ItemGroup>
     <ItemGroup>
-        <Content Include="Strings\en-us\Resources.resw"/>
+        <Content Include="Strings\*\Resources.resw"/>
+        <EmbeddedResource Include="Services\FabPromotionDom.js" LogicalName="FabPromotionDom.js"/>
     </ItemGroup>
     <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
         <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>

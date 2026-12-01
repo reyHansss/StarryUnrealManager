@@ -66,8 +66,7 @@ namespace DreamUnrealManager.Services
             {
                 WriteDebug($"无法访问 ApplicationData，使用备用方法: {ex.Message}");
 
-                var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                var appDirectory = Path.Combine(appDataPath, "DreamUnrealManager");
+                var appDirectory = ConfigBackupService.ConfigDirectory;
 
                 if (!Directory.Exists(appDirectory))
                 {

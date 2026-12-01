@@ -15,6 +15,7 @@ using DreamUnrealManager.Helpers;
 using DreamUnrealManager.ViewModels;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.Windows.Storage.Pickers;
 using Path = ABI.Microsoft.UI.Xaml.Shapes.Path;
 
 namespace DreamUnrealManager.Views
@@ -54,6 +55,7 @@ namespace DreamUnrealManager.Views
 
         private async void SettingsPage_Loaded(object sender, RoutedEventArgs e)
         {
+            UpdateFabDownloadFolder();
             LoadFonts();
             LoadIdeSettings();
             LoadDefaultIdeSetting();
@@ -82,6 +84,39 @@ namespace DreamUnrealManager.Views
 
             AcrylicTintOpacitySettingSlider.Value = acrylicSettings.TintOpacity * 100;
             AcrylicTintLuminosityOpacitySettingSlider.Value = acrylicSettings.TintLuminosityOpacity * 100;
+        }
+
+        private void UpdateFabDownloadFolder()
+        {
+            var folder = SettingsService.Get<string?>(SettingsService.FabDownloadDirectoryKey);
+            FabDownloadFolderCard.Description = string.IsNullOrWhiteSpace(folder)
+                ? "Fab_FolderNotSet".GetLocalized() : folder;
+        }
+
+        private async void FabDownloadFolder_Click(object sender, RoutedEventArgs e)
+        {
+            FabDownloadFolderButton.IsEnabled = false;
+            try
+            {
+                var picker = new FolderPicker(App.MainWindow.AppWindow.Id)
+                {
+                    CommitButtonText = "Fab_ChooseFolder".GetLocalized()
+                };
+                if (await picker.PickSingleFolderAsync() is { } folder && !string.IsNullOrWhiteSpace(folder.Path))
+                {
+                    SettingsService.Set(SettingsService.FabDownloadDirectoryKey, folder.Path);
+                    UpdateFabDownloadFolder();
+                }
+            }
+            catch (Exception ex)
+            {
+                if (XamlRoot is not null)
+                    await ShowResultAsync("Fab_SaveFolderError".GetLocalized(), ex.Message);
+            }
+            finally
+            {
+                FabDownloadFolderButton.IsEnabled = true;
+            }
         }
 
         private void OnLoaded_SyncThemeSelection()
@@ -622,9 +657,7 @@ namespace DreamUnrealManager.Views
             try
             {
                 // 获取配置文件目录路径
-                var configDir = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "DreamUnrealManager");
+                var configDir = ConfigBackupService.ConfigDirectory;
 
                 // 确保目录存在
                 Directory.CreateDirectory(configDir);

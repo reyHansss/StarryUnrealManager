@@ -25,8 +25,7 @@ namespace DreamUnrealManager.Services
         private const int RetainDays = 7;
 
         private static readonly string LogDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "DreamUnrealManager",
+            ConfigBackupService.ConfigDirectory,
             "Logs");
 
         private static readonly object Gate = new();

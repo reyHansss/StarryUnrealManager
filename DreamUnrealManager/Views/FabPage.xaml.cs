@@ -1,9 +1,12 @@
 using System.Diagnostics;
+using DreamUnrealManager.Contracts.Services;
+using DreamUnrealManager.Helpers;
 using DreamUnrealManager.Models;
 using DreamUnrealManager.Services;
+using DreamUnrealManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Windows.Storage.Pickers;
+using Microsoft.UI.Xaml.Navigation;
 using Windows.Storage;
 
 namespace DreamUnrealManager.Views;
@@ -20,8 +23,10 @@ public sealed partial class FabPage : Page
     public FabPage()
     {
         InitializeComponent();
+        NavigationCacheMode = NavigationCacheMode.Required;
         Loaded += (_, _) =>
         {
+            ReadDownloadFolder();
             ServiceLabel.Text = _endpoints is null
                 ? "此版本的下载清单服务或 OAuth 尚未配置。"
                 : $"清单服务 {_endpoints.Manifest.Authority}  ·  OAuth {_endpoints.Authorize.Authority}";
@@ -29,13 +34,24 @@ public sealed partial class FabPage : Page
                 : FabConnection.Session.AccessToken is null ? "请登录下载服务。" : "已登录，可刷新授权资产库。";
             UpdateControls();
         };
-        Unloaded += (_, _) => _operation?.Cancel();
+        Unloaded += (_, _) =>
+        {
+            _operation?.Cancel();
+            _promotionOperation?.Cancel();
+        };
     }
 
     private void Tab_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (ReferenceEquals(((Pivot)sender).SelectedItem, WebTab) && FabWebView is { Source: null })
-            FabWebView.Source = new Uri("https://fab.com/");
+        if (ReferenceEquals(((Pivot)sender).SelectedItem, WebTab))
+        {
+            if (FabWebView is { Source: null })
+                FabWebView.Source = new Uri("https://fab.com/");
+        }
+        else
+        {
+            _promotionOperation?.Cancel();
+        }
     }
 
     private async void Login_Click(object sender, RoutedEventArgs e)
@@ -97,32 +113,26 @@ public sealed partial class FabPage : Page
             token.ThrowIfCancellationRequested();
             VersionPicker.ItemsSource = versions;
             VersionPicker.SelectedIndex = versions.Length == 1 ? 0 : -1;
-            Status.Text = versions.Length == 0 ? "这个资产没有可下载的 UE 版本。" : "请选择 UE 版本和保存目录。";
+            Status.Text = versions.Length == 0 ? "这个资产没有可下载的 UE 版本。" : "请选择 UE 版本。";
         });
     }
 
     private void Version_Changed(object sender, SelectionChangedEventArgs e) => UpdateControls();
 
-    private async void Folder_Click(object sender, RoutedEventArgs e)
+    private void OpenSettings_Click(object sender, RoutedEventArgs e) =>
+        App.GetService<INavigationService>().NavigateTo(typeof(SettingsViewModel).FullName!);
+
+    private void ReadDownloadFolder()
     {
-        try
-        {
-            var picker = new FolderPicker(App.MainWindow.AppWindow.Id) { CommitButtonText = "选择保存目录" };
-            if (await picker.PickSingleFolderAsync() is { } folder)
-            {
-                _folder = folder.Path;
-                FolderLabel.Text = folder.Path;
-                UpdateControls();
-            }
-        }
-        catch
-        {
-            Status.Text = "无法打开保存目录选择器。";
-        }
+        var folder = SettingsService.Get<string?>(SettingsService.FabDownloadDirectoryKey);
+        _folder = string.IsNullOrWhiteSpace(folder) ? null : folder;
+        FolderLabel.Text = _folder ?? "Fab_FolderNotSet".GetLocalized();
     }
 
     private async void Download_Click(object sender, RoutedEventArgs e)
     {
+        ReadDownloadFolder();
+        UpdateControls();
         if (_download is not { } download || _folder is not { } folder || AssetPicker.SelectedItem is not FabAsset asset
             || VersionPicker.SelectedItem is not string version)
             return;
@@ -227,7 +237,7 @@ public sealed partial class FabPage : Page
         RefreshButton.IsEnabled = ready;
         AssetPicker.IsEnabled = ready;
         VersionPicker.IsEnabled = ready && AssetPicker.SelectedItem is FabAsset;
-        FolderButton.IsEnabled = ready;
+        FolderButton.IsEnabled = idle;
         DownloadButton.IsEnabled = ready && _folder is not null && VersionPicker.SelectedItem is string;
         CancelButton.IsEnabled = _operation is { IsCancellationRequested: false };
         OpenButton.IsEnabled = idle && _output is not null;

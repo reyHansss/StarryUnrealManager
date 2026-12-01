@@ -8,9 +8,9 @@ namespace DreamUnrealManager.Services
 {
     public static class SettingsService
     {
-        private static readonly string Dir =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "DreamUnrealManager");
+        internal const string FabDownloadDirectoryKey = "Fab.DownloadDirectory";
+
+        private static readonly string Dir = ConfigBackupService.ConfigDirectory;
         private static readonly string FilePath = Path.Combine(Dir, "settings.json");
         private static readonly object _lock = new();
         private static JsonObject _json = new();
@@ -61,8 +61,10 @@ namespace DreamUnrealManager.Services
         {
             lock (_lock)
             {
-                _json[key] = JsonSerializer.SerializeToNode(value);
-                AtomicFile.WriteAllText(FilePath, _json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                var updated = (JsonObject)_json.DeepClone();
+                updated[key] = JsonSerializer.SerializeToNode(value);
+                AtomicFile.WriteAllText(FilePath, updated.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                _json = updated;
             }
         }
     }
