@@ -27,6 +27,7 @@
 
 - [项目简介](#项目简介)
 - [功能概览](#功能概览)
+- [Fab 资产下载](#fab-资产下载)
 - [Gallery](#gallery)
 - [快速开始](#快速开始)
 - [发布流程](#发布流程)
@@ -54,7 +55,17 @@ Dream Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦�
 | Fab Compliance | 依据 Fab《Technical Review Checklist》自动 + 人工检查插件上架合规性，支持一键清理生成目录与导出报告 |
 | Unreal Horde | 服务状态控制、事件日志查看、注册表配置管理 |
 | Settings | 默认 IDE、IDE 路径自动检测、主题、Acrylic 参数、关闭行为、构建通知、文件关联、配置导入导出 |
-| Fab | 内置 WebView2 页面入口 |
+| Fab | Fab 网页入口，通过获准的 OAuth 和清单服务选择 UE 版本并保存 TAR |
+
+## Fab 资产下载
+
+Fab 页提供「下载」和「Fab 网页」。接入获准的下载服务后，使用系统浏览器登录，选择授权资产、UE 版本和保存目录，校验通过后保存 TAR。普通构建需要由开发者接入服务，配置见 [SPECS.md](./SPECS.md)。
+
+### 风险提示
+
+> Use at your own risk.
+>
+> 只下载你有权访问的内容。账号、数据、许可证、平台条款和本地文件风险由使用者自行判断和承担。
 
 ## Gallery
 

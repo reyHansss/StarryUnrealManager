@@ -22,6 +22,7 @@
     <ItemGroup>
         <ProjectReference Include="..\DreamUnrealManager\DreamUnrealManager.csproj"/>
         <ProjectReference Include="..\DreamUnrealManager.Core\DreamUnrealManager.Core.csproj"/>
+        <ProjectReference Include="..\tools\FabManifestFixture\FabManifestFixture.csproj"/>
     </ItemGroup>
 
     <ItemGroup>

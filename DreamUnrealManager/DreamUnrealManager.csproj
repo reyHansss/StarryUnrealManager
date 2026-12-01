@@ -29,6 +29,21 @@
         <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     </PropertyGroup>
     <ItemGroup>
+        <AssemblyMetadata Include="FabManifestServiceUrl" Value="$(FabManifestServiceUrl)" Condition="'$(FabManifestServiceUrl)' != ''"/>
+        <AssemblyMetadata Include="FabOAuthAuthorizeUrl" Value="$(FabOAuthAuthorizeUrl)" Condition="'$(FabOAuthAuthorizeUrl)' != ''"/>
+        <AssemblyMetadata Include="FabOAuthTokenUrl" Value="$(FabOAuthTokenUrl)" Condition="'$(FabOAuthTokenUrl)' != ''"/>
+    </ItemGroup>
+    <PropertyGroup Condition="'$(FabFixtureCertificate)' != ''">
+        <DefineConstants>$(DefineConstants);FAB_FIXTURE_TLS</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(FabFixtureCertificate)' != ''">
+        <EmbeddedResource Include="$(FabFixtureCertificate)" LogicalName="FabFixtureCertificate.cer"/>
+    </ItemGroup>
+    <Target Name="ValidateFabFixtureBuild" BeforeTargets="PrepareForBuild" Condition="'$(FabFixtureCertificate)' != ''">
+        <Error Condition="'$(Configuration)' != 'Debug' Or '$(FabManifestServiceUrl)' != 'https://localhost:5716/' Or '$(FabOAuthAuthorizeUrl)' != 'https://localhost:5716/oauth/authorize' Or '$(FabOAuthTokenUrl)' != 'https://localhost:5716/oauth/token'"
+               Text="The Fab fixture certificate is only supported by the Debug build targeting the fixed localhost fixture."/>
+    </Target>
+    <ItemGroup>
         <Manifest Include="$(ApplicationManifest)"/>
     </ItemGroup>
     <ItemGroup>
