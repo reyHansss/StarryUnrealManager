@@ -109,6 +109,9 @@
   <data name="HordeConfig_Server.Header" xml:space="preserve">
     <value>Horde server</value>
   </data>
+  <data name="HordeConfig_Server.PlaceholderText" xml:space="preserve">
+    <value>e.g. http://horde.example.com:13340</value>
+  </data>
   <data name="HordeConfig_Pool.Header" xml:space="preserve">
     <value>Windows Pool</value>
   </data>

@@ -62,7 +62,7 @@
                                         <ColumnDefinition Width="2*" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="BuildConfigServer" x:Uid="HordeConfig_Server" PlaceholderText="http://XXXX:XXXX" />
+                                    <TextBox x:Name="BuildConfigServer" x:Uid="HordeConfig_Server" />
                                     <TextBox x:Name="BuildConfigPool" x:Uid="HordeConfig_Pool" Grid.Column="1" />
                                 </Grid>
                                 <TextBlock x:Uid="HordeConfig_ServerHint" TextWrapping="Wrap"
