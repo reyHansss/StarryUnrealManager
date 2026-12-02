@@ -3,34 +3,33 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:helpers="using:DreamUnrealManager.Helpers"
+    Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
     Loaded="OnLoaded">
 
     <Page.Resources>
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
-                    <StaticResource x:Key="ShellBackgroundColor" ResourceKey="SolidBackgroundFillColorBase" />
+                    <x:Double x:Key="WallpaperThemeOpacity">1</x:Double>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
-                    <StaticResource x:Key="ShellBackgroundColor" ResourceKey="SolidBackgroundFillColorBase" />
+                    <x:Double x:Key="WallpaperThemeOpacity">1</x:Double>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
-                    <StaticResource x:Key="ShellBackgroundColor" ResourceKey="SystemColorWindowColor" />
+                    <x:Double x:Key="WallpaperThemeOpacity">0</x:Double>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Page.Resources>
 
-    <Page.Background>
-        <SolidColorBrush Color="{ThemeResource ShellBackgroundColor}" />
-    </Page.Background>
-
     <Grid>
-        <Grid.Background>
-            <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}"
-                        Stretch="UniformToFill"
-                        Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
-        </Grid.Background>
+        <Grid IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
+            <Grid.Background>
+                <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}"
+                            Stretch="UniformToFill"
+                            Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
+            </Grid.Background>
+        </Grid>
         <Grid x:Name="AppTitleBar"
               Canvas.ZIndex="1"
               Height="{Binding ElementName=NavigationViewControl, Path=CompactPaneLength}"
@@ -117,12 +116,6 @@
             </NavigationView.FooterMenuItems>
 
             <Grid>
-                <Grid.Background>
-                    <AcrylicBrush TintColor="{ThemeResource ShellBackgroundColor}"
-                                  FallbackColor="{ThemeResource ShellBackgroundColor}"
-                                  TintOpacity="{x:Bind ViewModel.AcrylicSettings.TintOpacity, Mode=OneWay}"
-                                  TintLuminosityOpacity="{x:Bind ViewModel.AcrylicSettings.TintLuminosityOpacity, Mode=OneWay}" />
-                </Grid.Background>
                 <Frame x:Name="NavigationFrame">
                     <Frame.ContentTransitions>
                         <TransitionCollection>

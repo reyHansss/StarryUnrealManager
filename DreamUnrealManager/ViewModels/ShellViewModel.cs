@@ -63,11 +63,6 @@ public partial class ShellViewModel : ObservableRecipient
         }
     }
 
-    public AcrylicSettingsService AcrylicSettings
-    {
-        get;
-    } = AcrylicSettingsService.Instance;
-
     public BackgroundSettingsService BackgroundSettings
     {
         get;

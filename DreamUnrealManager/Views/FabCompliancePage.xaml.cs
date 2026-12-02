@@ -252,9 +252,7 @@ namespace DreamUnrealManager.Views
 
             return new Border
             {
-                Background = GetBrush("CardBackgroundFillColorDefaultBrush", Color.FromArgb(12, 255, 255, 255)),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(20),
+                Style = (Style)Application.Current.Resources["CardStyle"],
                 Child = panel
             };
         }

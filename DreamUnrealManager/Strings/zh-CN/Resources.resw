@@ -58,17 +58,17 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="Settings_AcrylicTint.Header" xml:space="preserve">
-    <value>亚克力颜色浓度</value>
+  <data name="Settings_PageOpacity.Header" xml:space="preserve">
+    <value>页面不透明度</value>
   </data>
-  <data name="Settings_AcrylicTint.Description" xml:space="preserve">
-    <value>越高，主题颜色覆盖背景越多，100% 为纯色。</value>
+  <data name="Settings_PageOpacity.Description" xml:space="preserve">
+    <value>控制页面底色对壁纸的覆盖程度，0% 显示壁纸，100% 为主题纯色。</value>
   </data>
-  <data name="Settings_AcrylicLuminosity.Header" xml:space="preserve">
-    <value>亚克力亮度混合</value>
+  <data name="Settings_CardOpacity.Header" xml:space="preserve">
+    <value>卡片不透明度</value>
   </data>
-  <data name="Settings_AcrylicLuminosity.Description" xml:space="preserve">
-    <value>控制亮暗混合的强度，影响模糊背景的明暗层次。</value>
+  <data name="Settings_CardOpacity.Description" xml:space="preserve">
+    <value>独立调节卡片底色的透明度，文字和控件保持清晰。</value>
   </data>
   <data name="Settings_Wallpaper.Header" xml:space="preserve">
     <value>背景图片</value>

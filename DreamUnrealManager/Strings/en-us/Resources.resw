@@ -85,17 +85,17 @@
   <data name="Shell_FabCompliance.Content" xml:space="preserve">
         <value>Fab Compliance</value>
   </data>
-  <data name="Settings_AcrylicTint.Header" xml:space="preserve">
-    <value>Acrylic tint strength</value>
+  <data name="Settings_PageOpacity.Header" xml:space="preserve">
+    <value>Page opacity</value>
   </data>
-  <data name="Settings_AcrylicTint.Description" xml:space="preserve">
-    <value>Higher values cover more of the background with the theme color.</value>
+  <data name="Settings_PageOpacity.Description" xml:space="preserve">
+    <value>Controls the page background, from visible wallpaper at 0% to a solid theme color at 100%.</value>
   </data>
-  <data name="Settings_AcrylicLuminosity.Header" xml:space="preserve">
-    <value>Acrylic luminosity blend</value>
+  <data name="Settings_CardOpacity.Header" xml:space="preserve">
+    <value>Card opacity</value>
   </data>
-  <data name="Settings_AcrylicLuminosity.Description" xml:space="preserve">
-    <value>Controls how much the theme luminosity changes the blurred background.</value>
+  <data name="Settings_CardOpacity.Description" xml:space="preserve">
+    <value>Adjusts card backgrounds independently, keeping text and controls fully visible.</value>
   </data>
   <data name="Settings_Wallpaper.Header" xml:space="preserve">
     <value>Background image</value>

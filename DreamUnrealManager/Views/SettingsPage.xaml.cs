@@ -35,12 +35,12 @@ namespace DreamUnrealManager.Views
         } = new();
 
         private bool _fontInitDone;
-        private bool _loadingAcrylicSettings = true;
+        private bool _loadingOpacitySettings = true;
 
-        private AcrylicSettingsService acrylicSettings
+        private AppearanceSettingsService appearanceSettings
         {
             get;
-        } = AcrylicSettingsService.Instance;
+        } = AppearanceSettingsService.Instance;
 
         public SettingsPage()
         {
@@ -51,7 +51,7 @@ namespace DreamUnrealManager.Views
             _engineManager = EngineManagerService.Instance;
 
             Loaded += SettingsPage_Loaded;
-            Unloaded += (_, _) => acrylicSettings.Save();
+            Unloaded += (_, _) => appearanceSettings.Save();
         }
 
 
@@ -84,10 +84,10 @@ namespace DreamUnrealManager.Views
             AutoDetectIdePaths();
             OnLoaded_SyncThemeSelection();
 
-            _loadingAcrylicSettings = true;
-            AcrylicTintOpacitySettingSlider.Value = acrylicSettings.TintOpacity * 100;
-            AcrylicTintLuminosityOpacitySettingSlider.Value = acrylicSettings.TintLuminosityOpacity * 100;
-            _loadingAcrylicSettings = false;
+            _loadingOpacitySettings = true;
+            PageOpacitySlider.Value = appearanceSettings.PageOpacity * 100;
+            CardOpacitySlider.Value = appearanceSettings.CardOpacity * 100;
+            _loadingOpacitySettings = false;
         }
 
         private void UpdateFabDownloadFolder()
@@ -738,16 +738,16 @@ namespace DreamUnrealManager.Views
             }
         }
 
-        private void AcrylicTintOpacitySettingSlider_OnValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+        private void PageOpacitySlider_OnValueChanged(object sender, RangeBaseValueChangedEventArgs e)
         {
-            if (!_loadingAcrylicSettings)
-                acrylicSettings.TintOpacity = e.NewValue / 100.0;
+            if (!_loadingOpacitySettings)
+                appearanceSettings.PageOpacity = e.NewValue / 100.0;
         }
 
-        private void AcrylicTintLuminosityOpacitySettingSlider_OnValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+        private void CardOpacitySlider_OnValueChanged(object sender, RangeBaseValueChangedEventArgs e)
         {
-            if (!_loadingAcrylicSettings)
-                acrylicSettings.TintLuminosityOpacity = e.NewValue / 100.0;
+            if (!_loadingOpacitySettings)
+                appearanceSettings.CardOpacity = e.NewValue / 100.0;
         }
 
         private void RiderLauncherMethodComboBox_OnSelectionChanged(object sender, SelectionChangedEventArgs e)

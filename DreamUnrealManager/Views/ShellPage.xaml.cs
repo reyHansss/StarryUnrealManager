@@ -1,5 +1,6 @@
 ﻿using DreamUnrealManager.Contracts.Services;
 using DreamUnrealManager.Helpers;
+using DreamUnrealManager.Services;
 using DreamUnrealManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -20,6 +21,7 @@ public sealed partial class ShellPage : Page
     public ShellPage(ShellViewModel viewModel)
     {
         ViewModel = viewModel;
+        AppearanceSettingsService.Instance.ApplyOpacity();
         InitializeComponent();
 
         ViewModel.NavigationService.Frame = NavigationFrame;

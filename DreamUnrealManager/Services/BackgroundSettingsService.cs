@@ -8,7 +8,7 @@ public sealed class BackgroundSettingsService : INotifyPropertyChanged
 {
     private const string WallpaperKey = "App.Theme.Background.ImagePath";
     private const string OpacityKey = "App.Theme.Background.Opacity";
-    private const double DefaultOpacity = 0.5;
+    private const double DefaultOpacity = 1;
     private static readonly Uri DefaultWallpaperUri = new("ms-appx:///Assets/DefaultWallpaper.png");
 
     public static BackgroundSettingsService Instance { get; } = new();
@@ -23,7 +23,7 @@ public sealed class BackgroundSettingsService : INotifyPropertyChanged
     public string? WallpaperPath { get; private set; }
     public string WallpaperFileName => WallpaperPath is null ? "孤独摇滚.png" : Path.GetFileName(WallpaperPath);
 
-    public double BackgroundOpacity => _backgroundOpacity;
+    public double BackgroundOpacity => ShowBackground ? 1 : 0;
 
     public bool ShowBackground
     {

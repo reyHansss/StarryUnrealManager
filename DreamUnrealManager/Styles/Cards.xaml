@@ -2,6 +2,39 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#202020" />
+            <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#2C2C2C" />
+            <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="#333333" />
+            <SolidColorBrush x:Key="SettingsCardBackground" Color="#2C2C2C" />
+            <SolidColorBrush x:Key="SettingsCardBackgroundPointerOver" Color="#383838" />
+            <SolidColorBrush x:Key="SettingsCardBackgroundPressed" Color="#262626" />
+            <SolidColorBrush x:Key="SettingsCardBackgroundDisabled" Color="#2A2A2A" />
+            <SolidColorBrush x:Key="ExpanderContentBackground" Color="#333333" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#F3F3F3" />
+            <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="#F6F6F6" />
+            <SolidColorBrush x:Key="SettingsCardBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SettingsCardBackgroundPointerOver" Color="#F7F7F7" />
+            <SolidColorBrush x:Key="SettingsCardBackgroundPressed" Color="#EFEFEF" />
+            <SolidColorBrush x:Key="SettingsCardBackgroundDisabled" Color="#F4F4F4" />
+            <SolidColorBrush x:Key="ExpanderContentBackground" Color="#F6F6F6" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="SettingsCardBackground" Color="{ThemeResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="SettingsCardBackgroundPointerOver" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <SolidColorBrush x:Key="SettingsCardBackgroundPressed" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <SolidColorBrush x:Key="SettingsCardBackgroundDisabled" Color="{ThemeResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="ExpanderContentBackground" Color="{ThemeResource SystemColorWindowColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
     <!--
       统一的卡片与排版样式，供各页面复用以保持视觉一致。
       文本层级请优先使用 WinUI 内置类型：
