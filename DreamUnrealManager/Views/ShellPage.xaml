@@ -111,7 +111,7 @@
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem x:Uid="Shell_Fab" helpers:NavigationHelper.NavigateTo="DreamUnrealManager.ViewModels.FabViewModel">
                     <NavigationViewItem.Icon>
-                        <ImageIcon Source="../Assets/Fab.png" />
+                        <BitmapIcon UriSource="ms-appx:///Assets/Fab.png" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>

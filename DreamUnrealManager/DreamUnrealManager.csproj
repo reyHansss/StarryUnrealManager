@@ -70,6 +70,7 @@
         <None Update="appsettings.json">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
+        <None Update="Assets\Fab.png" CopyToOutputDirectory="PreserveNewest"/>
         <None Update="Assets\DreamUnrealManager.png">
             <Pack>True</Pack>
             <PackagePath>\</PackagePath>
