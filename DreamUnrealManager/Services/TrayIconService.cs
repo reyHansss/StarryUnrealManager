@@ -32,7 +32,8 @@ namespace DreamUnrealManager.Services
 
         private const int IMAGE_ICON = 1;
         private const int LR_LOADFROMFILE = 0x0010;
-        private const int LR_DEFAULTSIZE = 0x0040;
+        private const int SM_CXSMICON = 49;
+        private const int SM_CYSMICON = 50;
 
         private const int MF_STRING = 0x0000;
         private const int MF_SEPARATOR = 0x0800;
@@ -83,6 +84,7 @@ namespace DreamUnrealManager.Services
                         return;
                     }
 
+                    LoadIcon();
                     var data = CreateData(tooltip);
                     var message = _iconAdded ? NIM_MODIFY : NIM_ADD;
                     if (Shell_NotifyIcon(message, ref data))
@@ -177,8 +179,6 @@ namespace DreamUnrealManager.Services
 
             // explorer.exe 重启后所有托盘图标都会丢失，系统靠这条广播消息通知各进程重新添加。
             _taskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
-
-            LoadIcon();
         }
 
         private static void LoadIcon()
@@ -190,11 +190,17 @@ namespace DreamUnrealManager.Services
 
             try
             {
-                var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "WindowIcon.ico");
-                if (File.Exists(iconPath))
+                if (Environment.ProcessPath is { } executable &&
+                    ExtractIconEx(executable, 0, IntPtr.Zero, out var smallIcon, 1) == 1)
                 {
-                    _hIcon = LoadImage(IntPtr.Zero, iconPath, IMAGE_ICON, 0, 0,
-                        LR_LOADFROMFILE | LR_DEFAULTSIZE);
+                    _hIcon = smallIcon;
+                }
+
+                if (_hIcon == IntPtr.Zero)
+                {
+                    var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "WindowIcon.ico");
+                    _hIcon = LoadImage(IntPtr.Zero, iconPath, IMAGE_ICON,
+                        GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE);
                 }
             }
             catch (Exception ex)
@@ -204,7 +210,7 @@ namespace DreamUnrealManager.Services
 
             if (_hIcon == IntPtr.Zero)
             {
-                // 兜底用系统默认应用图标，至少保证托盘里能看到、点得到。
+                AppLogService.Warn("未能加载 EXE 或 ICO 中的应用图标", "Tray");
                 _hIcon = LoadIcon(IntPtr.Zero, new IntPtr(32512)); // IDI_APPLICATION
             }
         }
@@ -217,11 +223,9 @@ namespace DreamUnrealManager.Services
                 {
                     lock (Gate)
                     {
-                        if (_iconAdded)
-                        {
-                            // 图标已随 explorer 一起消失，重新 NIM_ADD 而不是 NIM_MODIFY。
-                            _iconAdded = false;
-                        }
+                        if (!_iconAdded)
+                            return IntPtr.Zero;
+                        _iconAdded = false;
                     }
 
                     Show(BuildTooltip());
@@ -377,6 +381,12 @@ namespace DreamUnrealManager.Services
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr LoadImage(IntPtr hInst, string name, uint type,
             int cx, int cy, uint fuLoad);
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint ExtractIconEx(string file, int index, IntPtr largeIcon, out IntPtr smallIcon, uint count);
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int index);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr LoadIcon(IntPtr hInstance, IntPtr lpIconName);

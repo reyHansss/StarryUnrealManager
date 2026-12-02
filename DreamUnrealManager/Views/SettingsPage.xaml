@@ -220,26 +220,26 @@
                         </ComboBox>
                     </controls:SettingsCard>
 
-                    <controls:SettingsCard Description="亚克力透明度" Header="亚克力透明度">
+                    <controls:SettingsCard x:Uid="Settings_AcrylicTint">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE7B3;" />
                         </controls:SettingsCard.HeaderIcon>
                         <Slider x:Name="AcrylicTintOpacitySettingSlider"
                                 MinWidth="240"
-                                TickFrequency="10"
-                                TickPlacement="Inline"
+                                Minimum="0" Maximum="100"
+                                StepFrequency="0.1" SmallChange="1" LargeChange="10"
                                 SnapsTo="StepValues"
                                 ValueChanged="AcrylicTintOpacitySettingSlider_OnValueChanged" />
                     </controls:SettingsCard>
 
-                    <controls:SettingsCard Description="亚克力亮度不透明度" Header="亚克力亮度不透明度">
+                    <controls:SettingsCard x:Uid="Settings_AcrylicLuminosity">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE706;" />
                         </controls:SettingsCard.HeaderIcon>
                         <Slider x:Name="AcrylicTintLuminosityOpacitySettingSlider"
                                 MinWidth="240"
-                                TickFrequency="10"
-                                TickPlacement="Inline"
+                                Minimum="0" Maximum="100"
+                                StepFrequency="0.1" SmallChange="1" LargeChange="10"
                                 SnapsTo="StepValues"
                                 ValueChanged="AcrylicTintLuminosityOpacitySettingSlider_OnValueChanged" />
                     </controls:SettingsCard>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
@@ -58,6 +58,18 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Settings_AcrylicTint.Header" xml:space="preserve">
+    <value>亚克力颜色浓度</value>
+  </data>
+  <data name="Settings_AcrylicTint.Description" xml:space="preserve">
+    <value>越高，主题颜色覆盖背景越多，100% 为纯色。</value>
+  </data>
+  <data name="Settings_AcrylicLuminosity.Header" xml:space="preserve">
+    <value>亚克力亮度混合</value>
+  </data>
+  <data name="Settings_AcrylicLuminosity.Description" xml:space="preserve">
+    <value>控制亮暗混合的强度，影响模糊背景的明暗层次。</value>
+  </data>
   <data name="Settings_Wallpaper.Header" xml:space="preserve">
     <value>背景图片</value>
   </data>
@@ -66,12 +78,6 @@
   </data>
   <data name="Settings_ResetWallpaper.Content" xml:space="preserve">
     <value>恢复默认</value>
-  </data>
-  <data name="Settings_ChooseWallpaperTitle" xml:space="preserve">
-    <value>选择背景图片</value>
-  </data>
-  <data name="Settings_WallpaperFilter" xml:space="preserve">
-    <value>图片文件 (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp</value>
   </data>
   <data name="Settings_WallpaperError" xml:space="preserve">
     <value>无法更换背景图片</value>

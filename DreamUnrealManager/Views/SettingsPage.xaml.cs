@@ -35,6 +35,7 @@ namespace DreamUnrealManager.Views
         } = new();
 
         private bool _fontInitDone;
+        private bool _loadingAcrylicSettings = true;
 
         private AcrylicSettingsService acrylicSettings
         {
@@ -50,6 +51,7 @@ namespace DreamUnrealManager.Views
             _engineManager = EngineManagerService.Instance;
 
             Loaded += SettingsPage_Loaded;
+            Unloaded += (_, _) => acrylicSettings.Save();
         }
 
 
@@ -82,8 +84,10 @@ namespace DreamUnrealManager.Views
             AutoDetectIdePaths();
             OnLoaded_SyncThemeSelection();
 
+            _loadingAcrylicSettings = true;
             AcrylicTintOpacitySettingSlider.Value = acrylicSettings.TintOpacity * 100;
             AcrylicTintLuminosityOpacitySettingSlider.Value = acrylicSettings.TintLuminosityOpacity * 100;
+            _loadingAcrylicSettings = false;
         }
 
         private void UpdateFabDownloadFolder()
@@ -128,11 +132,15 @@ namespace DreamUnrealManager.Views
                 string? path = null;
                 if (ReferenceEquals(sender, ChooseWallpaperButton))
                 {
-                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
-                    path = Win32DialogHelper.PickSingleFile(hwnd, "Settings_ChooseWallpaperTitle".GetLocalized(),
-                        "Settings_WallpaperFilter".GetLocalized());
-                    if (path is null)
+                    var picker = new FileOpenPicker(App.MainWindow.AppWindow.Id);
+                    foreach (var extension in new[] { ".png", ".jpg", ".jpeg", ".bmp" })
+                        picker.FileTypeFilter.Add(extension);
+
+                    var result = await picker.PickSingleFileAsync();
+                    if (result is null)
                         return;
+
+                    path = result.Path;
                 }
 
                 await ViewModel.BackgroundSettings.SetWallpaperAsync(path);
@@ -732,12 +740,14 @@ namespace DreamUnrealManager.Views
 
         private void AcrylicTintOpacitySettingSlider_OnValueChanged(object sender, RangeBaseValueChangedEventArgs e)
         {
-            acrylicSettings.TintOpacity = e.NewValue / 100.0f;
+            if (!_loadingAcrylicSettings)
+                acrylicSettings.TintOpacity = e.NewValue / 100.0;
         }
 
         private void AcrylicTintLuminosityOpacitySettingSlider_OnValueChanged(object sender, RangeBaseValueChangedEventArgs e)
         {
-            acrylicSettings.TintLuminosityOpacity = e.NewValue / 100.0f;
+            if (!_loadingAcrylicSettings)
+                acrylicSettings.TintLuminosityOpacity = e.NewValue / 100.0;
         }
 
         private void RiderLauncherMethodComboBox_OnSelectionChanged(object sender, SelectionChangedEventArgs e)

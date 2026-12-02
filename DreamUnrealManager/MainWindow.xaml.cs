@@ -24,6 +24,7 @@ public sealed partial class MainWindow : WindowEx
 
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets/WindowIcon.ico"));
         AppWindow.Closing += AppWindow_Closing;
+        Closed += (_, _) => AcrylicSettingsService.Instance.Save();
         Content = null;
         Title = "Dream Unreal Manager";
 

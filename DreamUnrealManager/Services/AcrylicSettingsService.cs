@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Microsoft.UI.Xaml;
 
 namespace DreamUnrealManager.Services
 {
@@ -8,9 +9,11 @@ namespace DreamUnrealManager.Services
     {
         public static AcrylicSettingsService Instance { get; } = new();
 
+        private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+
         private AcrylicSettingsService()
         {
-            // 从你的 Settings 里读取（你项目里已有 Settings.Get/Save）
+            _saveTimer.Tick += (_, _) => Save();
             _tintOpacity = Clamp(SettingsService.Get("App.Theme.Acrylic.TintOpacity", 0.6));
             _tintLuminosityOpacity = Clamp(SettingsService.Get("App.Theme.Acrylic.TintLuminosityOpacity", 0.0));
         }
@@ -22,10 +25,10 @@ namespace DreamUnrealManager.Services
             set
             {
                 var v = Clamp(value);
-                if (Math.Abs(_tintOpacity - v) > double.Epsilon)
+                if (_tintOpacity != v)
                 {
                     _tintOpacity = v;
-                    SettingsService.Set("App.Theme.Acrylic.TintOpacity", v);
+                    ScheduleSave();
                     OnPropertyChanged();
                 }
             }
@@ -38,16 +41,39 @@ namespace DreamUnrealManager.Services
             set
             {
                 var v = Clamp(value);
-                if (Math.Abs(_tintLuminosityOpacity - v) > double.Epsilon)
+                if (_tintLuminosityOpacity != v)
                 {
                     _tintLuminosityOpacity = v;
-                    SettingsService.Set("App.Theme.Acrylic.TintLuminosityOpacity", v);
+                    ScheduleSave();
                     OnPropertyChanged();
                 }
             }
         }
 
-        private static double Clamp(double v) => v < 0 ? 0 : (v > 1 ? 1 : v);
+        private void ScheduleSave()
+        {
+            _saveTimer.Stop();
+            _saveTimer.Start();
+        }
+
+        internal void Save()
+        {
+            if (!_saveTimer.IsEnabled)
+                return;
+
+            _saveTimer.Stop();
+            try
+            {
+                SettingsService.Set("App.Theme.Acrylic.TintOpacity", _tintOpacity);
+                SettingsService.Set("App.Theme.Acrylic.TintLuminosityOpacity", _tintLuminosityOpacity);
+            }
+            catch (Exception ex)
+            {
+                AppLogService.Error("保存亚克力设置失败", ex, "Settings");
+            }
+        }
+
+        private static double Clamp(double v) => Math.Clamp(v, 0, 1);
 
         public event PropertyChangedEventHandler? PropertyChanged;
         private void OnPropertyChanged([CallerMemberName] string? name = null)
