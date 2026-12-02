@@ -67,21 +67,15 @@ public partial class SettingsViewModel : ObservableRecipient
         return $"Dream Unreal Manager - {version.Major}.{version.Minor}.{version.Build}.{version.Revision}";
     }
 
-    private bool _showBackground;
     public bool ShowBackground
     {
-        get
-        {
-            _showBackground = BackgroundSettingsService.Instance.BackgroundOpacity == 0;
-            return _showBackground;
-        }
+        get => BackgroundSettingsService.Instance.BackgroundOpacity > 0;
         set
         {
-            if (_showBackground != value)
+            if (ShowBackground != value)
             {
-                _showBackground = value;
-                BackgroundSettingsService.Instance.BackgroundOpacity = value ? 0 : 0.5;
-                OnPropertyChanged(nameof(ShowBackground));
+                BackgroundSettingsService.Instance.BackgroundOpacity = value ? 0.5 : 0;
+                OnPropertyChanged();
             }
         }
     }

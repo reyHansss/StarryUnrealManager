@@ -27,7 +27,7 @@
 
     <Grid>
         <Grid.Background>
-            <ImageBrush ImageSource="../Assets/wallhaven-x6vkvd.png"
+            <ImageBrush ImageSource="ms-appx:///Assets/wallhaven-x6vkvd.png"
                         Stretch="UniformToFill"
                         Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
         </Grid.Background>

@@ -244,11 +244,13 @@
                                 ValueChanged="AcrylicTintLuminosityOpacitySettingSlider_OnValueChanged" />
                     </controls:SettingsCard>
 
-                    <controls:SettingsCard Description="关掉背景图片" Header="显示背景图片" ContentAlignment="Right">
+                    <controls:SettingsCard Header="显示背景图片" ContentAlignment="Right">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xEB9F;" />
                         </controls:SettingsCard.HeaderIcon>
-                        <ToggleSwitch x:Name="CloseBackgroundImageButton" IsOn="{x:Bind ViewModel.ShowBackground, Mode=TwoWay}" />
+                        <ToggleSwitch x:Name="BackgroundImageToggle"
+                                      AutomationProperties.Name="显示背景图片"
+                                      IsOn="{x:Bind ViewModel.ShowBackground, Mode=TwoWay}" />
                     </controls:SettingsCard>
 
                 </StackPanel>

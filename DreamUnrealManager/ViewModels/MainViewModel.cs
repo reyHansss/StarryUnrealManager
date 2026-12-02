@@ -13,4 +13,6 @@ public partial class MainViewModel : ObservableRecipient
     {
         get;
     } = AcrylicSettingsService.Instance;
+
+    public BackgroundSettingsService BackgroundSettings { get; } = BackgroundSettingsService.Instance;
 }

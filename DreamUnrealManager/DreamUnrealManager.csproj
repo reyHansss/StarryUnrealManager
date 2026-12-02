@@ -71,7 +71,8 @@
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </None>
         <None Update="Assets\Fab.png" CopyToOutputDirectory="PreserveNewest"/>
-        <None Update="Assets\DreamUnrealManager.png">
+        <None Update="Assets\wallhaven-x6vkvd.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+        <None Update="Assets\DreamUnrealManager.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest">
             <Pack>True</Pack>
             <PackagePath>\</PackagePath>
         </None>
