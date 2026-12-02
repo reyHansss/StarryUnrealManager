@@ -21,9 +21,7 @@ public sealed partial class MainPage : Page
 {
     private readonly IProjectRepositoryService _repo;
     private readonly IProjectFilterService _projectFilterService;
-    private readonly IBuildService _build;
     private readonly IIdeLauncherService _ide;
-    private readonly IDialogService _dialogs;
     private readonly IUnrealProjectService _uproj;
     private readonly IVersionCheckService _versionCheck;
 
@@ -46,9 +44,7 @@ public sealed partial class MainPage : Page
 
         _repo = App.GetService<IProjectRepositoryService>();
         _projectFilterService = App.GetService<IProjectFilterService>();
-        _build = App.GetService<IBuildService>();
         _ide = App.GetService<IIdeLauncherService>();
-        _dialogs = App.GetService<IDialogService>();
         _uproj = App.GetService<IUnrealProjectService>();
         _versionCheck = App.GetService<IVersionCheckService>();
 
@@ -134,6 +130,7 @@ public sealed partial class MainPage : Page
         {
             FavoritesProjects.Add(project);
         }
+        EmptyFavorites.IsOpen = FavoritesProjects.Count == 0;
     }
 
     private void QuickLaunchFavoriteProject_Click(object sender, RoutedEventArgs e)

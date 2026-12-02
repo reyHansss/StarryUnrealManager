@@ -85,6 +85,24 @@
   <data name="Shell_FabCompliance.Content" xml:space="preserve">
         <value>Fab Compliance</value>
   </data>
+  <data name="Settings_Wallpaper.Header" xml:space="preserve">
+    <value>Background image</value>
+  </data>
+  <data name="Settings_ChooseWallpaper.Content" xml:space="preserve">
+    <value>Choose image</value>
+  </data>
+  <data name="Settings_ResetWallpaper.Content" xml:space="preserve">
+    <value>Restore default</value>
+  </data>
+  <data name="Settings_ChooseWallpaperTitle" xml:space="preserve">
+    <value>Choose a background image</value>
+  </data>
+  <data name="Settings_WallpaperFilter" xml:space="preserve">
+    <value>Image files (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp</value>
+  </data>
+  <data name="Settings_WallpaperError" xml:space="preserve">
+    <value>Could not change the background image</value>
+  </data>
   <data name="Settings_FabDownloadFolder.Text" xml:space="preserve">
     <value>Fab download folder</value>
   </data>

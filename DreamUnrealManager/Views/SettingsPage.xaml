@@ -250,7 +250,19 @@
                         </controls:SettingsCard.HeaderIcon>
                         <ToggleSwitch x:Name="BackgroundImageToggle"
                                       AutomationProperties.Name="显示背景图片"
-                                      IsOn="{x:Bind ViewModel.ShowBackground, Mode=TwoWay}" />
+                                      IsOn="{x:Bind ViewModel.BackgroundSettings.ShowBackground, Mode=TwoWay}" />
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard x:Uid="Settings_Wallpaper"
+                                           Description="{x:Bind ViewModel.BackgroundSettings.WallpaperFileName, Mode=OneWay}"
+                                           ToolTipService.ToolTip="{x:Bind ViewModel.BackgroundSettings.WallpaperPath, Mode=OneWay}">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xEB9F;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="ChooseWallpaperButton" x:Uid="Settings_ChooseWallpaper" Click="WallpaperButton_Click" />
+                            <Button x:Name="ResetWallpaperButton" x:Uid="Settings_ResetWallpaper" Click="WallpaperButton_Click" />
+                        </StackPanel>
                     </controls:SettingsCard>
 
                 </StackPanel>

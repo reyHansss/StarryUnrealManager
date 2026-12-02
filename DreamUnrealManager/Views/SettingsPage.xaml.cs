@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -116,6 +116,36 @@ namespace DreamUnrealManager.Views
             finally
             {
                 FabDownloadFolderButton.IsEnabled = true;
+            }
+        }
+
+        private async void WallpaperButton_Click(object sender, RoutedEventArgs e)
+        {
+            ChooseWallpaperButton.IsEnabled = false;
+            ResetWallpaperButton.IsEnabled = false;
+            try
+            {
+                string? path = null;
+                if (ReferenceEquals(sender, ChooseWallpaperButton))
+                {
+                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+                    path = Win32DialogHelper.PickSingleFile(hwnd, "Settings_ChooseWallpaperTitle".GetLocalized(),
+                        "Settings_WallpaperFilter".GetLocalized());
+                    if (path is null)
+                        return;
+                }
+
+                await ViewModel.BackgroundSettings.SetWallpaperAsync(path);
+            }
+            catch (Exception ex)
+            {
+                if (XamlRoot is not null)
+                    await ShowResultAsync("Settings_WallpaperError".GetLocalized(), ex.Message);
+            }
+            finally
+            {
+                ChooseWallpaperButton.IsEnabled = true;
+                ResetWallpaperButton.IsEnabled = true;
             }
         }
 
