@@ -79,6 +79,7 @@
         <ProjectCapability Include="Msix"/>
     </ItemGroup>
     <ItemGroup>
+        <Content Include="Assets\WindowIcon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
         <Content Include="Strings\*\Resources.resw"/>
         <EmbeddedResource Include="Services\FabPromotionDom.js" LogicalName="FabPromotionDom.js"/>
     </ItemGroup>
