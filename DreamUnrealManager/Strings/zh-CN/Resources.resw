@@ -79,4 +79,76 @@
   <data name="Fab_SaveFolderError" xml:space="preserve">
     <value>无法保存 Fab 下载目录</value>
   </data>
+  <data name="HordeConfig_Server.Header" xml:space="preserve">
+    <value>Horde 服务器</value>
+  </data>
+  <data name="HordeConfig_Pool.Header" xml:space="preserve">
+    <value>Windows Pool</value>
+  </data>
+  <data name="HordeConfig_ServerHint.Text" xml:space="preserve">
+    <value>服务器地址留空表示未配置，保存空地址可清除已有设置。</value>
+  </data>
+  <data name="HordeConfig_AllowUba.Content" xml:space="preserve">
+    <value>启用 UBA</value>
+  </data>
+  <data name="HordeConfig_Visualizer.Content" xml:space="preserve">
+    <value>启动 UBA 可视化器</value>
+  </data>
+  <data name="HordeConfig_ForceRemote.Content" xml:space="preserve">
+    <value>强制远程构建</value>
+  </data>
+  <data name="HordeConfig_ForceRemoteHint.Text" xml:space="preserve">
+    <value>仅排障时启用。没有可用代理时，构建可能一直等待。</value>
+  </data>
+  <data name="HordeConfig_Read.Content" xml:space="preserve">
+    <value>读取文件</value>
+  </data>
+  <data name="HordeConfig_Defaults.Content" xml:space="preserve">
+    <value>恢复默认</value>
+  </data>
+  <data name="HordeConfig_Save.Content" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="HordeConfig_Reading" xml:space="preserve">
+    <value>正在读取 BuildConfiguration.xml…</value>
+  </data>
+  <data name="HordeConfig_Missing" xml:space="preserve">
+    <value>配置文件尚不存在，点击保存可按当前设置创建。</value>
+  </data>
+  <data name="HordeConfig_Loaded" xml:space="preserve">
+    <value>已读取文件，缺少的设置使用 UBA 默认值。</value>
+  </data>
+  <data name="HordeConfig_DraftDefaults" xml:space="preserve">
+    <value>已恢复 UBA 和 Windows Pool 的默认草稿，点击保存可写入文件。</value>
+  </data>
+  <data name="HordeConfig_InvalidXml" xml:space="preserve">
+    <value>XML 格式或 UnrealBuildTool 命名空间有误。请修正后重新读取。</value>
+  </data>
+  <data name="HordeConfig_ReadDenied" xml:space="preserve">
+    <value>权限不足，无法读取 BuildConfiguration.xml。</value>
+  </data>
+  <data name="HordeConfig_ReadFailed" xml:space="preserve">
+    <value>无法读取 BuildConfiguration.xml。请检查文件后重试。</value>
+  </data>
+  <data name="HordeConfig_Saving" xml:space="preserve">
+    <value>正在保存 BuildConfiguration.xml…</value>
+  </data>
+  <data name="HordeConfig_Saved" xml:space="preserve">
+    <value>已保存 BuildConfiguration.xml。</value>
+  </data>
+  <data name="HordeConfig_SavedBackup" xml:space="preserve">
+    <value>已保存，上一个版本已在同一目录备份为 {0}。</value>
+  </data>
+  <data name="HordeConfig_Conflict" xml:space="preserve">
+    <value>磁盘上的文件已有变化。请重新读取后再保存。</value>
+  </data>
+  <data name="HordeConfig_InvalidServer" xml:space="preserve">
+    <value>请输入包含有效主机和端口的 HTTP 或 HTTPS 完整地址，也可以留空。</value>
+  </data>
+  <data name="HordeConfig_SaveDenied" xml:space="preserve">
+    <value>权限不足，无法保存 BuildConfiguration.xml。</value>
+  </data>
+  <data name="HordeConfig_SaveFailed" xml:space="preserve">
+    <value>无法保存 BuildConfiguration.xml。请检查文件及其所在目录是否可用。</value>
+  </data>
 </root>

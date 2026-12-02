@@ -120,6 +120,7 @@ public sealed partial class UnrealHordePage : Page
     public UnrealHordePage()
     {
         InitializeComponent();
+        BuildConfigPath.Text = _buildConfiguration.FilePath;
         RegistryListView.ItemsSource = _registryItems;
         ServiceLogListView.ItemsSource = _serviceLogs;
         Loaded += UnrealHordePage_Loaded;
@@ -136,7 +137,7 @@ public sealed partial class UnrealHordePage : Page
             _serviceLogTimer.Start();
         }
 
-        await RefreshAllAsync();
+        await Task.WhenAll(ReadBuildConfigurationAsync(), RefreshAllAsync());
     }
 
     private void UnrealHordePage_Unloaded(object sender, RoutedEventArgs e)

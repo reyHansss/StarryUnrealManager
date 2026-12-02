@@ -48,6 +48,45 @@
                     </Button>
                 </Grid>
 
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="BuildConfiguration.xml" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock x:Name="BuildConfigPath" IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                        <ContentControl x:Name="BuildConfigFields" HorizontalContentAlignment="Stretch" IsEnabled="False">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="BuildConfigServer" x:Uid="HordeConfig_Server" PlaceholderText="http://XXXX:XXXX" />
+                                    <TextBox x:Name="BuildConfigPool" x:Uid="HordeConfig_Pool" Grid.Column="1" />
+                                </Grid>
+                                <TextBlock x:Uid="HordeConfig_ServerHint" TextWrapping="Wrap"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <CheckBox x:Name="BuildConfigAllowUba" x:Uid="HordeConfig_AllowUba" />
+                                <CheckBox x:Name="BuildConfigVisualizer" x:Uid="HordeConfig_Visualizer" />
+                                <CheckBox x:Name="BuildConfigForceRemote" x:Uid="HordeConfig_ForceRemote" />
+                                <TextBlock x:Uid="HordeConfig_ForceRemoteHint" TextWrapping="Wrap"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </ContentControl>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="BuildConfigReadButton" x:Uid="HordeConfig_Read" Click="BuildConfigRead_Click" />
+                            <Button x:Name="BuildConfigDefaultsButton" x:Uid="HordeConfig_Defaults" Click="BuildConfigDefaults_Click" IsEnabled="False" />
+                            <Button x:Name="BuildConfigSaveButton" x:Uid="HordeConfig_Save" Click="BuildConfigSave_Click"
+                                    IsEnabled="False" Style="{StaticResource AccentButtonStyle}" />
+                        </StackPanel>
+                        <InfoBar x:Name="BuildConfigStatus" IsOpen="True" IsClosable="False" />
+                    </StackPanel>
+                </Border>
+
                 <!-- Card 1: 本机网络信息 -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="12">

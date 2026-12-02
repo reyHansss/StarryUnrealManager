@@ -50,6 +50,7 @@ namespace DreamUnrealManager.Services
             services.AddSingleton<IProjectCleanupService, ProjectCleanupService>();
 
             services.AddTransient<IProjectDataService, ProjectDataService>();
+            services.AddSingleton(_ => new HordeBuildConfiguration(HordeBuildConfiguration.CurrentUserFilePath));
 
             // Core Services
             services.AddSingleton<IFileService, FileService>();
@@ -84,6 +85,7 @@ namespace DreamUnrealManager.Services
             typeof(IProjectSearchService),
             typeof(IProjectCleanupService),
             typeof(IProjectDataService),
+            typeof(HordeBuildConfiguration),
             typeof(IFileService)
         };
     }
