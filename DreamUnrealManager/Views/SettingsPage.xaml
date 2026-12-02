@@ -17,12 +17,25 @@
                            Style="{StaticResource TitleTextBlockStyle}"
                            Margin="0,0,0,4" />
 
-                <controls:SettingsCard x:Name="FabDownloadFolderCard" x:Uid="Settings_FabDownloadFolder" ContentAlignment="Vertical">
-                    <controls:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE8B7;" />
-                    </controls:SettingsCard.HeaderIcon>
-                    <Button x:Name="FabDownloadFolderButton" x:Uid="Settings_FabChooseFolder" Click="FabDownloadFolder_Click" />
-                </controls:SettingsCard>
+                <Border Style="{StaticResource CardStyle}" Padding="16,12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE8B7;" FontSize="20" />
+                        <TextBlock Grid.Column="1" x:Uid="Settings_FabDownloadFolder" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" x:Name="FabDownloadFolderPath" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   ToolTipService.ToolTip="{x:Bind FabDownloadFolderPath.Text, Mode=OneWay}" />
+                        <Button Grid.Column="3" x:Name="FabDownloadFolderButton" x:Uid="Settings_FabChooseFolder"
+                                VerticalAlignment="Center" Click="FabDownloadFolder_Click" />
+                    </Grid>
+                </Border>
 
                 <!-- ===================== IDE ===================== -->
                 <TextBlock Text="IDE"

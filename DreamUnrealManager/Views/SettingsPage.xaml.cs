@@ -89,7 +89,7 @@ namespace DreamUnrealManager.Views
         private void UpdateFabDownloadFolder()
         {
             var folder = SettingsService.Get<string?>(SettingsService.FabDownloadDirectoryKey);
-            FabDownloadFolderCard.Description = string.IsNullOrWhiteSpace(folder)
+            FabDownloadFolderPath.Text = string.IsNullOrWhiteSpace(folder)
                 ? "Fab_FolderNotSet".GetLocalized() : folder;
         }
 

@@ -85,7 +85,7 @@
   <data name="Shell_FabCompliance.Content" xml:space="preserve">
         <value>Fab Compliance</value>
   </data>
-  <data name="Settings_FabDownloadFolder.Header" xml:space="preserve">
+  <data name="Settings_FabDownloadFolder.Text" xml:space="preserve">
     <value>Fab download folder</value>
   </data>
   <data name="Settings_FabChooseFolder.Content" xml:space="preserve">
