@@ -23,7 +23,6 @@ public sealed partial class MainPage : Page
     private readonly IProjectFilterService _projectFilterService;
     private readonly IIdeLauncherService _ide;
     private readonly IUnrealProjectService _uproj;
-    private readonly IVersionCheckService _versionCheck;
 
     public ObservableCollection<ProjectInfo> FavoritesProjects
     {
@@ -46,7 +45,6 @@ public sealed partial class MainPage : Page
         _projectFilterService = App.GetService<IProjectFilterService>();
         _ide = App.GetService<IIdeLauncherService>();
         _uproj = App.GetService<IUnrealProjectService>();
-        _versionCheck = App.GetService<IVersionCheckService>();
 
 
         InitializeComponent();
@@ -54,56 +52,6 @@ public sealed partial class MainPage : Page
         // 加载收藏项目
         LoadFavoriteProjects();
 
-        Loaded += MainPage_Loaded;
-    }
-
-    private async void MainPage_Loaded(object sender, RoutedEventArgs e)
-    {
-        // async void 事件处理器：异常一旦逃逸就是进程级崩溃，必须自己兜住。
-        try
-        {
-            await CheckVersionAsync();
-        }
-        catch (Exception ex)
-        {
-            AppLogService.Error("首页版本检查失败", ex, "MainPage");
-        }
-    }
-
-    private async Task CheckVersionAsync()
-    {
-        CurrentVersionText.Text = $"当前版本 v{App.AppVersion}";
-        UpdateStatusText.Text = "正在检查更新…";
-        NewVersionHyperLinkButton.Visibility = Visibility.Collapsed;
-
-        var result = await _versionCheck.CheckAsync();
-
-        switch (result.Status)
-        {
-            case UpdateCheckStatus.UpdateAvailable:
-                UpdateStatusText.Text = $"有新版本 v{result.LatestVersion}";
-                NewVersionHyperLinkButton.Visibility = Visibility.Visible;
-                if (!string.IsNullOrWhiteSpace(result.ReleaseUrl))
-                {
-                    NewVersionHyperLinkButton.NavigateUri = new Uri(result.ReleaseUrl);
-                }
-
-                break;
-
-            case UpdateCheckStatus.UpToDate:
-                UpdateStatusText.Text = "已是最新版本";
-                break;
-
-            case UpdateCheckStatus.Ahead:
-                // 本地开发构建比已发布版本新，属正常情况，不该提示“有更新”。
-                UpdateStatusText.Text = $"本机版本领先于已发布版本 (v{result.LatestVersion})";
-                break;
-
-            default:
-                // 关键：检查失败绝不能走到“发现新版本”分支。
-                UpdateStatusText.Text = $"检查更新失败: {result.Error}";
-                break;
-        }
     }
 
     // 抬头卡太窄时去掉大图标，标题用整张卡的宽度按词换行

@@ -336,6 +336,17 @@
                         </controls:SettingsExpander.Items>
                     </controls:SettingsExpander>
 
+                    <!-- 当前版本和更新检查结果，有新版本时给出下载链接 -->
+                    <controls:SettingsCard x:Name="UpdateCard" Header="检查更新" Description="正在检查更新…">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE895;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <HyperlinkButton x:Name="NewVersionLink" Content="下载新版本" Visibility="Collapsed" />
+                            <Button x:Name="CheckUpdateButton" Content="重新检查" Click="CheckUpdate_Click" />
+                        </StackPanel>
+                    </controls:SettingsCard>
+
                 </StackPanel>
 
             </StackPanel>

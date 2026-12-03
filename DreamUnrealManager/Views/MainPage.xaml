@@ -18,6 +18,8 @@
             <Setter Property="VerticalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="helpers:ButtonMotion.IsEnabled" Value="True" />
+            <Setter Property="helpers:ButtonMotion.Lift" Value="True" />
         </Style>
 
         <DataTemplate x:Key="FavoriteProjectTemplate" x:DataType="models:ProjectInfo">
@@ -81,7 +83,7 @@
         <Grid Padding="24,24,24,32">
             <StackPanel x:Name="ContentArea" MaxWidth="1120" Spacing="24">
 
-                <!-- 抬头：应用名、简介、版本和更新状态 -->
+                <!-- 抬头：应用名和简介；版本和更新状态在设置的「关于」里 -->
                 <Border Style="{StaticResource CardStyle}" Padding="24" SizeChanged="HeroCard_SizeChanged">
                     <Grid ColumnDefinitions="Auto,*">
                         <Image x:Name="HeroIcon" Source="ms-appx:///Assets/DreamUnrealManager.png" Width="64" Height="64"
@@ -90,12 +92,6 @@
                             <TextBlock Text="Dream Unreal Manager" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="WrapWholeWords" />
                             <TextBlock Text="虚幻引擎的项目、引擎版本、插件构建和 Fab 资产，在这里一起管理。" TextWrapping="Wrap"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Margin="0,4,0,0" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
-                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}">
-                                <Run x:Name="CurrentVersionText" /><Run Text=" · " /><Run x:Name="UpdateStatusText" Text="正在检查更新…" />
-                            </TextBlock>
-                            <HyperlinkButton x:Name="NewVersionHyperLinkButton" Content="下载新版本" Padding="0" FontSize="12"
-                                             Visibility="Collapsed" />
                         </StackPanel>
                     </Grid>
                 </Border>

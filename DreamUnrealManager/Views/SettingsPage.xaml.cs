@@ -88,6 +88,47 @@ namespace DreamUnrealManager.Views
             PageOpacitySlider.Value = appearanceSettings.PageOpacity * 100;
             CardOpacitySlider.Value = appearanceSettings.CardOpacity * 100;
             _loadingOpacitySettings = false;
+
+            await CheckVersionAsync();
+        }
+
+        private async void CheckUpdate_Click(object sender, RoutedEventArgs e) => await CheckVersionAsync();
+
+        // 「关于」里的更新状态：当前版本和检查结果，有新版本时给出下载链接
+        private async Task CheckVersionAsync()
+        {
+            CheckUpdateButton.IsEnabled = false;
+            NewVersionLink.Visibility = Visibility.Collapsed;
+            UpdateCard.Description = $"当前版本 v{App.AppVersion} · 正在检查更新…";
+            try
+            {
+                var result = await App.GetService<IVersionCheckService>().CheckAsync();
+                UpdateCard.Description = $"当前版本 v{App.AppVersion} · " + result.Status switch
+                {
+                    UpdateCheckStatus.UpdateAvailable => $"有新版本 v{result.LatestVersion}",
+                    UpdateCheckStatus.UpToDate => "已是最新版本",
+                    // 本地开发构建比已发布版本新，属正常情况，不该提示“有更新”。
+                    UpdateCheckStatus.Ahead => $"本机版本领先于已发布版本 (v{result.LatestVersion})",
+                    // 关键：检查失败绝不能走到“发现新版本”分支。
+                    _ => $"检查更新失败: {result.Error}"
+                };
+                if (result.Status == UpdateCheckStatus.UpdateAvailable)
+                {
+                    if (!string.IsNullOrWhiteSpace(result.ReleaseUrl))
+                        NewVersionLink.NavigateUri = new Uri(result.ReleaseUrl);
+                    NewVersionLink.Visibility = Visibility.Visible;
+                }
+            }
+            catch (Exception ex)
+            {
+                // async void 事件处理器里的异常会让进程崩溃，这里兜住
+                AppLogService.Error("设置页版本检查失败", ex, "Settings");
+                UpdateCard.Description = $"当前版本 v{App.AppVersion} · 检查更新失败: {ex.Message}";
+            }
+            finally
+            {
+                CheckUpdateButton.IsEnabled = true;
+            }
         }
 
         private void UpdateFabDownloadFolder()

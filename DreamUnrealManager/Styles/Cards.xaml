@@ -5,6 +5,8 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#202020" />
+            <!-- 外壳内容区自己画的底色，和上面是同一个画刷，页面不透明度设置照样生效 -->
+            <StaticResource x:Key="ContentWashBrush" ResourceKey="NavigationViewContentBackground" />
             <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#2C2C2C" />
             <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="#333333" />
             <SolidColorBrush x:Key="SettingsCardBackground" Color="#2C2C2C" />
@@ -15,6 +17,8 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#F3F3F3" />
+            <!-- 外壳内容区自己画的底色，和上面是同一个画刷，页面不透明度设置照样生效 -->
+            <StaticResource x:Key="ContentWashBrush" ResourceKey="NavigationViewContentBackground" />
             <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="#F6F6F6" />
             <SolidColorBrush x:Key="SettingsCardBackground" Color="#FFFFFF" />
@@ -25,6 +29,8 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource SystemColorWindowColor}" />
+            <!-- 外壳内容区自己画的底色，和上面是同一个画刷，页面不透明度设置照样生效 -->
+            <StaticResource x:Key="ContentWashBrush" ResourceKey="NavigationViewContentBackground" />
             <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="SettingsCardBackground" Color="{ThemeResource SystemColorButtonFaceColor}" />

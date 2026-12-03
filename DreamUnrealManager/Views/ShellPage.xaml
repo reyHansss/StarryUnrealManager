@@ -13,32 +13,34 @@
             <x:Double x:Key="NavigationViewItemOnLeftMinHeight">44</x:Double>
             <x:Double x:Key="NavigationViewItemOnLeftIconBoxHeight">20</x:Double>
             <Thickness x:Key="NavigationViewItemContentPresenterMargin">-28,-1,8,-1</Thickness>
+            <!-- 顶栏和侧栏不画底色，透出整窗那层磨砂玻璃，两边是同一层，没有拼缝；内容区的底色和壁纸由 ContentHost 自己画 -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
-                    <AcrylicBrush x:Key="ChromeAcrylicBrush" TintColor="#202020" TintOpacity="0.9"
-                                  TintLuminosityOpacity="1" FallbackColor="#202020" />
+                    <AcrylicBrush x:Key="ChromeGlassBrush" TintColor="#202020" TintOpacity="0.35"
+                                  TintLuminosityOpacity="0.6" FallbackColor="#202020" />
                     <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
                     <x:Double x:Key="WallpaperThemeOpacity">1</x:Double>
-                    <!-- 收起的紧凑侧栏用 Expanded 这一项，透明后露出整窗玻璃；展开浮层用 Default -->
-                    <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="ChromeAcrylicBrush" />
+                    <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
                     <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
-                    <AcrylicBrush x:Key="ChromeAcrylicBrush" TintColor="#F3F3F3" TintOpacity="0.9"
-                                  TintLuminosityOpacity="1" FallbackColor="#F3F3F3" />
+                    <AcrylicBrush x:Key="ChromeGlassBrush" TintColor="#F3F3F3" TintOpacity="0.2"
+                                  TintLuminosityOpacity="0.5" FallbackColor="#F3F3F3" />
                     <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
                     <x:Double x:Key="WallpaperThemeOpacity">1</x:Double>
-                    <!-- 收起的紧凑侧栏用 Expanded 这一项，透明后露出整窗玻璃；展开浮层用 Default -->
-                    <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="ChromeAcrylicBrush" />
+                    <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
                     <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
-                    <SolidColorBrush x:Key="ChromeAcrylicBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ChromeGlassBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <Thickness x:Key="NavigationViewBorderThickness">1</Thickness>
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">1,1,0,0</Thickness>
                     <x:Double x:Key="WallpaperThemeOpacity">0</x:Double>
+                    <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
                     <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="SolidBackgroundFillColorBaseBrush" />
                     <StaticResource x:Key="NavigationViewExpandedPaneBackground" ResourceKey="SolidBackgroundFillColorBaseBrush" />
                 </ResourceDictionary>
@@ -51,29 +53,21 @@
             <RowDefinition x:Name="TitleBarRow" Height="64" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <!-- 整窗铺一张壁纸，再盖一层磨砂玻璃，顶栏和侧栏透出的就是模糊的壁纸 -->
         <Grid Grid.RowSpan="2" IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
             <Grid.Background>
                 <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}"
-                            Stretch="UniformToFill"
+                            Stretch="UniformToFill" AlignmentX="Right"
                             Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
             </Grid.Background>
         </Grid>
-        <!-- 顶栏和侧栏是整窗的一层磨砂玻璃，透出模糊的壁纸，没有拼缝 -->
-        <Border Grid.RowSpan="2" Background="{ThemeResource ChromeAcrylicBrush}" IsHitTestVisible="False" />
-        <!-- 内容区再铺一张位置相同的壁纸，裁到顶栏下方、侧栏右侧，保持清晰 -->
-        <Grid x:Name="ContentWallpaper" Grid.RowSpan="2" IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
-            <Grid.Background>
-                <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}"
-                            Stretch="UniformToFill"
-                            Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
-            </Grid.Background>
-        </Grid>
+        <Border Grid.RowSpan="2" Background="{ThemeResource ChromeGlassBrush}" IsHitTestVisible="False" />
 
-        <!-- 顶栏：左侧和侧栏同宽，logo 正对侧栏图标列、右边是展开按钮；之后是当前页的图标、标题和副标题，
-             标题区可拖动窗口；最右是页面操作，给系统按钮留出位置 -->
+        <!-- 顶栏：左侧和收起的侧栏同宽，放 logo 和开合按钮；之后是当前页的图标、标题和副标题，标题区可拖动窗口；
+             最右是页面操作，给系统按钮留出位置。侧栏展开时标题和按钮由代码平移过去，和侧栏动画同步 -->
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="PaneHeaderColumn" Width="108" />
+                <ColumnDefinition Width="108" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
@@ -83,14 +77,14 @@
             <Button x:Name="PaneToggleButton" Width="32" Height="32" Padding="0" Margin="53,0,0,0"
                     Style="{StaticResource SubtleButtonStyle}" Click="PaneToggle_Click"
                     AutomationProperties.Name="收起侧栏" ToolTipService.ToolTip="收起侧栏">
-                <!-- 两个单箭头错开叠成双箭头，和 CC Switch 一样：展开时朝左，收起时朝右 -->
-                <Grid>
-                    <FontIcon x:Name="PaneToggleChevronLeft" Glyph="&#xE76B;" FontSize="14" Margin="0,0,6,0" />
-                    <FontIcon x:Name="PaneToggleChevronRight" Glyph="&#xE76B;" FontSize="14" Margin="6,0,0,0" />
+                <!-- 两个单箭头错开叠成双箭头，和 CC Switch 一样：展开时朝左，收起时转成朝右 -->
+                <Grid x:Name="PaneToggleChevrons">
+                    <FontIcon Glyph="&#xE76B;" FontSize="14" Margin="0,0,6,0" />
+                    <FontIcon Glyph="&#xE76B;" FontSize="14" Margin="6,0,0,0" />
                 </Grid>
             </Button>
             <Grid x:Name="AppTitleBar" Grid.Column="1" Background="Transparent" />
-            <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="24,0,0,0"
+            <Grid x:Name="PageHeading" Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="24,0,0,0"
                   VerticalAlignment="Center" IsHitTestVisible="False">
                 <ContentPresenter x:Name="PageIcon" VerticalAlignment="Center"
                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
@@ -176,7 +170,17 @@
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <Grid>
+            <!-- 内容区自己画底色、壁纸和页面底色，侧栏开合时跟着内容区一起移动；按自身边界裁剪，切页动画不会画到侧栏里 -->
+            <Grid x:Name="ContentHost" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                  SizeChanged="ContentHost_SizeChanged">
+                <Grid IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
+                    <Grid.Background>
+                        <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}"
+                                    Stretch="UniformToFill" AlignmentX="Right"
+                                    Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
+                    </Grid.Background>
+                </Grid>
+                <Border Background="{ThemeResource ContentWashBrush}" IsHitTestVisible="False" />
                 <Frame x:Name="NavigationFrame">
                     <Frame.ContentTransitions>
                         <TransitionCollection>

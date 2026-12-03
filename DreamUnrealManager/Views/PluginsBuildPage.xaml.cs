@@ -20,8 +20,8 @@ namespace DreamUnrealManager.Views
         private CancellationTokenSource? _buildCancellationTokenSource;
         private bool _isBuildInProgress = false;
 
-        /// <summary>用户已确认过“构建中离开”，放行下一次导航，避免确认弹窗自我循环。</summary>
-        private bool _leavingConfirmed;
+        /// <summary>构建开始和结束时通知外壳，在侧栏的「构建」上挂一个运行中的小圆点。</summary>
+        public static event Action<bool>? BuildRunningChanged;
         private Process? _currentProcess;
         private readonly EngineManagerService _engineManager;
         private PluginInfo? _currentPluginInfo;
@@ -51,75 +51,8 @@ namespace DreamUnrealManager.Views
         private static readonly System.Text.RegularExpressions.Regex BuildActionProgressRegex =
             new(@"\[(\d+)\/(\d+)\]", System.Text.RegularExpressions.RegexOptions.Compiled);
 
-        /// <summary>
-        /// 构建期间离开页面会让构建失去 UI 归属：页面是 Transient 注册的，
-        /// 回来时是一个新实例，日志、进度、取消按钮全都接不回去，进程却还在跑。
-        /// 这里先拦下导航，问过用户之后再决定是终止构建还是留在本页。
-        /// </summary>
-        protected override void OnNavigatingFrom(NavigatingCancelEventArgs e)
-        {
-            base.OnNavigatingFrom(e);
-
-            if (!_isBuildInProgress || _leavingConfirmed)
-            {
-                return;
-            }
-
-            e.Cancel = true;
-
-            var targetPageType = e.SourcePageType;
-            var mode = e.NavigationMode;
-
-            _ = ConfirmLeaveDuringBuildAsync(targetPageType, mode);
-        }
-
-        private async Task ConfirmLeaveDuringBuildAsync(Type targetPageType, NavigationMode mode)
-        {
-            try
-            {
-                var dialog = new ContentDialog
-                {
-                    Title = "构建仍在进行",
-                    Content = "离开本页会失去构建日志与进度显示，但构建进程仍会继续。" +
-                              Environment.NewLine +
-                              "建议先终止构建再离开。",
-                    PrimaryButtonText = "终止构建并离开",
-                    SecondaryButtonText = "保留构建并离开",
-                    CloseButtonText = "留在本页",
-                    DefaultButton = ContentDialogButton.Close,
-                    XamlRoot = XamlRoot
-                };
-
-                var result = await dialog.ShowAsync();
-                if (result == ContentDialogResult.None)
-                {
-                    return;
-                }
-
-                if (result == ContentDialogResult.Primary)
-                {
-                    StopBuild_Click(this, new RoutedEventArgs());
-                }
-
-                // 放行本次导航：再次触发 OnNavigatingFrom 时直接跳过确认。
-                _leavingConfirmed = true;
-                if (mode == NavigationMode.Back)
-                {
-                    if (Frame.CanGoBack)
-                    {
-                        Frame.GoBack();
-                    }
-                }
-                else if (targetPageType != null)
-                {
-                    Frame.Navigate(targetPageType);
-                }
-            }
-            catch (Exception ex)
-            {
-                AppLogService.Error("构建中离开页面的确认流程异常", ex, "PluginsBuild");
-            }
-        }
+        // 构建页缓存了实例（NavigationCacheMode.Required），构建中切到别的页面时进程照常运行，
+        // 日志、进度和停止按钮都还在这个实例上，回来就能看到，所以不再拦导航。
 
         private void RunOnUiThread(Action action)
         {
@@ -236,6 +169,9 @@ namespace DreamUnrealManager.Views
         {
             if (_isPageInitialized)
             {
+                // 离开期间写入的日志这时才排版，滚到最新一行
+                TerminalScrollViewer.UpdateLayout();
+                TerminalScrollViewer.ScrollToVerticalOffset(TerminalScrollViewer.ExtentHeight);
                 _ = LoadEngineVersions(writeLoadedMessage: false);
                 return;
             }
@@ -456,8 +392,8 @@ namespace DreamUnrealManager.Views
 
                     message = message.Trim();
 
-                    // 如果页面还没加载完成，直接返回
-                    if (!this.IsLoaded || TerminalOutput == null)
+                    // 切到别的页面时本页不在界面上，构建还在跑，日志照常写入，回来就能看到
+                    if (TerminalOutput == null)
                     {
                         return;
                     }
@@ -1089,6 +1025,7 @@ namespace DreamUnrealManager.Views
             ClearIssues_Click(null, null);
 
             _isBuildInProgress = true;
+            BuildRunningChanged?.Invoke(true);
             _buildCancellationTokenSource = new CancellationTokenSource();
 
             StartBuildButton.IsEnabled = BuildKind.IsEnabled = false;
@@ -1170,6 +1107,7 @@ namespace DreamUnrealManager.Views
                     StartBuildButton.IsEnabled = BuildKind.IsEnabled = EngineVersionComboBox.IsEnabled = true;
                     StopBuildButton.IsEnabled = false;
                     BuildStatusCard.Visibility = Visibility.Collapsed;
+                    BuildRunningChanged?.Invoke(false);
                 });
                 _buildCancellationTokenSource?.Dispose();
                 _buildCancellationTokenSource = null;

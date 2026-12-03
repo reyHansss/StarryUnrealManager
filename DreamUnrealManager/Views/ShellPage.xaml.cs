@@ -1,4 +1,5 @@
-﻿using DreamUnrealManager.Helpers;
+﻿using System.Numerics;
+using DreamUnrealManager.Helpers;
 using DreamUnrealManager.Services;
 using DreamUnrealManager.ViewModels;
 using Microsoft.UI.Xaml;
@@ -18,9 +19,10 @@ public sealed partial class ShellPage : Page
     private const double AutoCollapseWidth = 960;
     // 窗口窄于这个宽度时顶栏只留标题
     private const double SubtitleMinWidth = 800;
-    // 收起时 logo(23~45) 和按钮(53~85) 在 108 宽的图标栏里居中，和 XAML 里的位置一致
-    private const double CollapsedToggleLeft = 53;
-    private double _paneWidth;
+    // 展开时收起按钮离侧栏右边缘的距离
+    private const double ToggleRightGap = 8;
+    // 顶栏跟着侧栏开合平移的时长，和侧栏推开正文的动画一样长
+    private static readonly TimeSpan PaneMotion = TimeSpan.FromMilliseconds(200);
     private bool? _wasWide;
     private bool _userCollapsed;
     private string _pageSubtitle = string.Empty;
@@ -43,7 +45,11 @@ public sealed partial class ShellPage : Page
         NavigationViewControl.DisplayModeChanged += (sender, _) => UpdatePaneLayout(sender.IsPaneOpen);
         NavigationViewControl.PaneOpening += (_, _) => UpdatePaneLayout(true);
         NavigationViewControl.PaneClosing += (_, _) => UpdatePaneLayout(false);
-        _paneWidth = NavigationViewControl.CompactPaneLength;
+        PaneToggleChevrons.SizeChanged += (_, e) =>
+            PaneToggleChevrons.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+        // 构建在后台跑的时候，侧栏的「构建」上挂一个小圆点
+        PluginsBuildPage.BuildRunningChanged += running =>
+            PluginsBuildNavItem.InfoBadge = running ? new InfoBadge() : null;
 
         // TODO: Set the title bar icon by updating /Assets/WindowIcon.ico.
         // A custom title bar is required for full window theme and Mica support.
@@ -60,6 +66,10 @@ public sealed partial class ShellPage : Page
     {
         TitleBarHelper.UpdateTitleBar(ActualTheme);
         UpdatePaneLayout(NavigationViewControl.IsPaneOpen);
+        // 先摆好初始位置再加过渡，启动时不会滑一下
+        PageHeading.TranslationTransition = new Vector3Transition { Duration = PaneMotion };
+        PaneToggleButton.TranslationTransition = new Vector3Transition { Duration = PaneMotion };
+        PaneToggleChevrons.RotationTransition = new ScalarTransition { Duration = PaneMotion };
         UpdateCaptionInset();
         XamlRoot.Changed += (_, _) => UpdateCaptionInset();
         // 启动时焦点会落到顶栏第一个按钮上并画出键盘焦点框，改成指针焦点就不画；按 Tab 时照常显示
@@ -89,19 +99,23 @@ public sealed partial class ShellPage : Page
         PageActions.Content = page is null ? null : PageHeader.GetActions(page);
     }
 
-    // 顶栏左侧和内容区的清晰壁纸都跟着侧栏宽度走：展开时是 OpenPaneLength，收起时只剩图标列
+    // 侧栏展开时把顶栏标题和收起按钮平移过去，和侧栏动画一起走；双箭头转半圈换方向
     private void UpdatePaneLayout(bool isPaneOpen)
     {
         var expanded = isPaneOpen && NavigationViewControl.DisplayMode == NavigationViewDisplayMode.Expanded;
-        _paneWidth = expanded ? NavigationViewControl.OpenPaneLength : NavigationViewControl.CompactPaneLength;
-        PaneHeaderColumn.Width = new GridLength(_paneWidth);
-        PaneToggleChevronLeft.Glyph = PaneToggleChevronRight.Glyph = expanded ? "\uE76B" : "\uE76C";
-        // \u5C55\u5F00\u65F6\u6536\u8D77\u6309\u94AE\u9760\u4FA7\u680F\u53F3\u4FA7\uFF0C\u6536\u8D77\u540E\u56DE\u5230 logo \u65C1\u8FB9\uFF0C\u548C logo \u4E00\u8D77\u5728\u56FE\u6807\u680F\u91CC\u5C45\u4E2D
-        PaneToggleButton.Margin = new Thickness(expanded ? _paneWidth - PaneToggleButton.Width - 8 : CollapsedToggleLeft, 0, 0, 0);
+        var shift = expanded ? NavigationViewControl.OpenPaneLength - NavigationViewControl.CompactPaneLength : 0;
+        PageHeading.Translation = new Vector3((float)shift, 0, 0);
+        PageHeading.Margin = new Thickness(24, 0, shift, 0);
+        // 拖动区域让开展开后的收起按钮，不然按钮点不到
+        AppTitleBar.Margin = new Thickness(shift, 0, 0, 0);
+        var toggleShift = expanded
+            ? NavigationViewControl.OpenPaneLength - ToggleRightGap - PaneToggleButton.Width - PaneToggleButton.Margin.Left
+            : 0;
+        PaneToggleButton.Translation = new Vector3((float)toggleShift, 0, 0);
+        PaneToggleChevrons.Rotation = expanded ? 0 : 180;
         var toggleLabel = expanded ? "收起侧栏" : "展开侧栏";
         ToolTipService.SetToolTip(PaneToggleButton, toggleLabel);
         AutomationProperties.SetName(PaneToggleButton, toggleLabel);
-        UpdateContentWallpaperClip();
     }
 
     private void ShellRoot_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -114,22 +128,15 @@ public sealed partial class ShellPage : Page
             NavigationViewControl.IsPaneOpen = wide && !_userCollapsed;
         }
         UpdateSubtitle();
-        UpdateContentWallpaperClip();
     }
+
+    // 内容区按自身边界裁剪，切页和侧栏开合时的动画不会画到侧栏和顶栏上
+    private void ContentHost_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        ContentHost.Clip = new RectangleGeometry { Rect = new Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
 
     // 副标题跟在标题后面，中间隔一个全角空格
     private void UpdateSubtitle() =>
         PageSubtitle.Text = _pageSubtitle.Length > 0 && ShellRoot.ActualWidth >= SubtitleMinWidth ? "\u3000" + _pageSubtitle : string.Empty;
-
-    // 内容区的清晰壁纸只露在顶栏下方、侧栏右侧，外面一圈留给玻璃
-    private void UpdateContentWallpaperClip()
-    {
-        var top = TitleBarRow.ActualHeight;
-        ContentWallpaper.Clip = new RectangleGeometry
-        {
-            Rect = new Rect(_paneWidth, top, Math.Max(0, ShellRoot.ActualWidth - _paneWidth), Math.Max(0, ShellRoot.ActualHeight - top))
-        };
-    }
 
     // 页面操作避开右上角的系统按钮
     private void UpdateCaptionInset()

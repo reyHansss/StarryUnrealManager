@@ -17,6 +17,10 @@
             <helpers:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />
             <helpers:InverseStringToVisibilityConverter x:Key="InverseStringToVisibilityConverter" />
             <helpers:ObjectToBoolConverter x:Key="ObjectToBoolConverter" />
+            <!-- 普通按钮都带按下回弹的动效 -->
+            <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="helpers:ButtonMotion.IsEnabled" Value="True" />
+            </Style>
             <Style TargetType="Page">
                 <Setter Property="Transitions">
                     <Setter.Value>
