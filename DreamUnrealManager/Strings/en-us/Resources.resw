@@ -89,7 +89,7 @@
     <value>Page opacity</value>
   </data>
   <data name="Settings_PageOpacity.Description" xml:space="preserve">
-    <value>Controls the page background, from visible wallpaper at 0% to a solid theme color at 100%.</value>
+    <value>Controls the page, title bar and sidebar backgrounds, from visible wallpaper at 0% to a solid theme color at 100%.</value>
   </data>
   <data name="Settings_CardOpacity.Header" xml:space="preserve">
     <value>Card opacity</value>

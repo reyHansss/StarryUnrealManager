@@ -80,7 +80,7 @@
     <value>页面不透明度</value>
   </data>
   <data name="Settings_PageOpacity.Description" xml:space="preserve">
-    <value>控制页面底色对壁纸的覆盖程度，0% 显示壁纸，100% 为主题纯色。</value>
+    <value>控制页面、顶栏和侧栏底色对壁纸的覆盖程度，0% 显示壁纸，100% 为主题纯色。</value>
   </data>
   <data name="Settings_CardOpacity.Header" xml:space="preserve">
     <value>卡片不透明度</value>

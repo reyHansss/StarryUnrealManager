@@ -54,6 +54,8 @@ public sealed class AppearanceSettingsService
         {
             var resources = (ResourceDictionary)themes[theme];
             SetBrushAlpha((SolidColorBrush)resources["NavigationViewContentBackground"], _pageOpacity);
+            // 顶栏和侧栏的磨砂玻璃和页面底色用同一个不透明度，整个窗口透出多少壁纸由一个值决定
+            ((AcrylicBrush)resources["ChromeGlassBrush"]).TintOpacity = _pageOpacity;
             SetBrushAlpha((SolidColorBrush)resources["CardBackgroundFillColorDefaultBrush"], _cardOpacity);
             SetBrushAlpha((SolidColorBrush)resources["CardBackgroundFillColorSecondaryBrush"], _cardOpacity);
             SetBrushAlpha((SolidColorBrush)resources["SettingsCardBackground"], _cardOpacity);
