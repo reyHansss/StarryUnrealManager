@@ -106,6 +106,10 @@ public sealed partial class MainPage : Page
         }
     }
 
+    // 抬头卡太窄时去掉大图标，标题用整张卡的宽度按词换行
+    private void HeroCard_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        HeroIcon.Visibility = e.NewSize.Width < 300 ? Visibility.Collapsed : Visibility.Visible;
+
     // 常用功能磁贴和「全部项目」的 Tag 是目标页面的 ViewModel 全名
     private void HomeTile_Click(object sender, RoutedEventArgs e)
     {

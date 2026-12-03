@@ -2,6 +2,7 @@
 using DreamUnrealManager.Services;
 using DreamUnrealManager.ViewModels;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
@@ -13,9 +14,16 @@ namespace DreamUnrealManager.Views;
 
 public sealed partial class ShellPage : Page
 {
-    // 顶栏左侧至少放得下 logo 和展开按钮
-    private const double MinPaneHeaderWidth = 88;
+    // 窗口窄于这个宽度时侧栏自动收起，和 CC Switch 一样
+    private const double AutoCollapseWidth = 960;
+    // 窗口窄于这个宽度时顶栏只留标题
+    private const double SubtitleMinWidth = 800;
+    // 收起时 logo(23~45) 和按钮(53~85) 在 108 宽的图标栏里居中，和 XAML 里的位置一致
+    private const double CollapsedToggleLeft = 53;
     private double _paneWidth;
+    private bool? _wasWide;
+    private bool _userCollapsed;
+    private string _pageSubtitle = string.Empty;
 
     public ShellViewModel ViewModel
     {
@@ -54,6 +62,8 @@ public sealed partial class ShellPage : Page
         UpdatePaneLayout(NavigationViewControl.IsPaneOpen);
         UpdateCaptionInset();
         XamlRoot.Changed += (_, _) => UpdateCaptionInset();
+        // 启动时焦点会落到顶栏第一个按钮上并画出键盘焦点框，改成指针焦点就不画；按 Tab 时照常显示
+        PaneToggleButton.Focus(FocusState.Pointer);
     }
 
     private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
@@ -68,13 +78,14 @@ public sealed partial class ShellPage : Page
         PageTitle.Text = item?.Content as string ?? string.Empty;
         PageIcon.Content = item?.Icon switch
         {
-            FontIcon icon => new FontIcon { Glyph = icon.Glyph, FontFamily = icon.FontFamily, FontSize = 16 },
-            BitmapIcon icon => new BitmapIcon { UriSource = icon.UriSource, Width = 16, Height = 16 },
-            _ when ReferenceEquals(item, NavigationViewControl.SettingsItem) => new FontIcon { Glyph = "", FontSize = 16 },
+            FontIcon icon => new FontIcon { Glyph = icon.Glyph, FontFamily = icon.FontFamily, FontSize = 24 },
+            BitmapIcon icon => new BitmapIcon { UriSource = icon.UriSource, Width = 24, Height = 24 },
+            _ when ReferenceEquals(item, NavigationViewControl.SettingsItem) => new FontIcon { Glyph = "\uE713", FontSize = 24 },
             _ => null
         };
         var page = e.Content as DependencyObject;
-        PageSubtitle.Text = page is null ? string.Empty : PageHeader.GetSubtitle(page) ?? string.Empty;
+        _pageSubtitle = page is null ? string.Empty : PageHeader.GetSubtitle(page) ?? string.Empty;
+        UpdateSubtitle();
         PageActions.Content = page is null ? null : PageHeader.GetActions(page);
     }
 
@@ -83,11 +94,32 @@ public sealed partial class ShellPage : Page
     {
         var expanded = isPaneOpen && NavigationViewControl.DisplayMode == NavigationViewDisplayMode.Expanded;
         _paneWidth = expanded ? NavigationViewControl.OpenPaneLength : NavigationViewControl.CompactPaneLength;
-        PaneHeaderColumn.Width = new GridLength(Math.Max(_paneWidth, MinPaneHeaderWidth));
+        PaneHeaderColumn.Width = new GridLength(_paneWidth);
+        PaneToggleChevronLeft.Glyph = PaneToggleChevronRight.Glyph = expanded ? "\uE76B" : "\uE76C";
+        // \u5C55\u5F00\u65F6\u6536\u8D77\u6309\u94AE\u9760\u4FA7\u680F\u53F3\u4FA7\uFF0C\u6536\u8D77\u540E\u56DE\u5230 logo \u65C1\u8FB9\uFF0C\u548C logo \u4E00\u8D77\u5728\u56FE\u6807\u680F\u91CC\u5C45\u4E2D
+        PaneToggleButton.Margin = new Thickness(expanded ? _paneWidth - PaneToggleButton.Width - 8 : CollapsedToggleLeft, 0, 0, 0);
+        var toggleLabel = expanded ? "收起侧栏" : "展开侧栏";
+        ToolTipService.SetToolTip(PaneToggleButton, toggleLabel);
+        AutomationProperties.SetName(PaneToggleButton, toggleLabel);
         UpdateContentWallpaperClip();
     }
 
-    private void ShellRoot_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateContentWallpaperClip();
+    private void ShellRoot_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // 跨过阈值时才自动开合，展开状态以用户最后一次手动选择为准
+        var wide = e.NewSize.Width >= AutoCollapseWidth;
+        if (wide != _wasWide)
+        {
+            _wasWide = wide;
+            NavigationViewControl.IsPaneOpen = wide && !_userCollapsed;
+        }
+        UpdateSubtitle();
+        UpdateContentWallpaperClip();
+    }
+
+    // 副标题跟在标题后面，中间隔一个全角空格
+    private void UpdateSubtitle() =>
+        PageSubtitle.Text = _pageSubtitle.Length > 0 && ShellRoot.ActualWidth >= SubtitleMinWidth ? "\u3000" + _pageSubtitle : string.Empty;
 
     // 内容区的清晰壁纸只露在顶栏下方、侧栏右侧，外面一圈留给玻璃
     private void UpdateContentWallpaperClip()
@@ -106,6 +138,9 @@ public sealed partial class ShellPage : Page
         PageActions.Margin = new Thickness(0, 0, App.MainWindow.AppWindow.TitleBar.RightInset / scale + 8, 0);
     }
 
-    private void PaneToggle_Click(object sender, RoutedEventArgs e) =>
+    private void PaneToggle_Click(object sender, RoutedEventArgs e)
+    {
         NavigationViewControl.IsPaneOpen = !NavigationViewControl.IsPaneOpen;
+        _userCollapsed = !NavigationViewControl.IsPaneOpen;
+    }
 }

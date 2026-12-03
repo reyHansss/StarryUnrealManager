@@ -82,12 +82,12 @@
             <StackPanel x:Name="ContentArea" MaxWidth="1120" Spacing="24">
 
                 <!-- 抬头：应用名、简介、版本和更新状态 -->
-                <Border Style="{StaticResource CardStyle}" Padding="24">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
-                        <Image Source="ms-appx:///Assets/DreamUnrealManager.png" Width="64" Height="64"
-                               VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                <Border Style="{StaticResource CardStyle}" Padding="24" SizeChanged="HeroCard_SizeChanged">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Image x:Name="HeroIcon" Source="ms-appx:///Assets/DreamUnrealManager.png" Width="64" Height="64"
+                               Margin="0,0,20,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                         <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="Dream Unreal Manager" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="Dream Unreal Manager" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="WrapWholeWords" />
                             <TextBlock Text="虚幻引擎的项目、引擎版本、插件构建和 Fab 资产，在这里一起管理。" TextWrapping="Wrap"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <TextBlock Margin="0,4,0,0" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
@@ -159,7 +159,7 @@
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="我的收藏" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center"
+                            <TextBlock Text="我的收藏" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                        AutomationProperties.HeadingLevel="Level2" />
                             <HyperlinkButton Grid.Column="1" Content="全部项目" Click="HomeTile_Click"
                                              Tag="DreamUnrealManager.ViewModels.LauncherViewModel" />

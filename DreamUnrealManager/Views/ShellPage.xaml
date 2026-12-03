@@ -8,10 +8,15 @@
 
     <Page.Resources>
         <ResourceDictionary>
+            <!-- 侧栏收起宽 108，图标在这条宽度里居中、和 logo 同一中轴；行高 44、图标 20。
+                 展开时图标位置不变，文字往左收，紧跟在图标后面 -->
+            <x:Double x:Key="NavigationViewItemOnLeftMinHeight">44</x:Double>
+            <x:Double x:Key="NavigationViewItemOnLeftIconBoxHeight">20</x:Double>
+            <Thickness x:Key="NavigationViewItemContentPresenterMargin">-28,-1,8,-1</Thickness>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
-                    <AcrylicBrush x:Key="ChromeAcrylicBrush" TintColor="#202020" TintOpacity="0.6"
-                                  TintLuminosityOpacity="0.85" FallbackColor="#202020" />
+                    <AcrylicBrush x:Key="ChromeAcrylicBrush" TintColor="#202020" TintOpacity="0.9"
+                                  TintLuminosityOpacity="1" FallbackColor="#202020" />
                     <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
                     <x:Double x:Key="WallpaperThemeOpacity">1</x:Double>
@@ -20,8 +25,8 @@
                     <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
-                    <AcrylicBrush x:Key="ChromeAcrylicBrush" TintColor="#F3F3F3" TintOpacity="0.6"
-                                  TintLuminosityOpacity="0.85" FallbackColor="#F3F3F3" />
+                    <AcrylicBrush x:Key="ChromeAcrylicBrush" TintColor="#F3F3F3" TintOpacity="0.9"
+                                  TintLuminosityOpacity="1" FallbackColor="#F3F3F3" />
                     <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
                     <x:Double x:Key="WallpaperThemeOpacity">1</x:Double>
@@ -42,26 +47,8 @@
     </Page.Resources>
 
     <Grid x:Name="ShellRoot" SizeChanged="ShellRoot_SizeChanged">
-        <!-- 窗口窄时顶栏只留标题，副标题挤不下就不显示 -->
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup>
-                <VisualState x:Name="WideTopBar">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="800" />
-                    </VisualState.StateTriggers>
-                </VisualState>
-                <VisualState x:Name="NarrowTopBar">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="0" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="PageSubtitle.Visibility" Value="Collapsed" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
         <Grid.RowDefinitions>
-            <RowDefinition x:Name="TitleBarRow" Height="48" />
+            <RowDefinition x:Name="TitleBarRow" Height="64" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Grid Grid.RowSpan="2" IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
@@ -86,32 +73,38 @@
              标题区可拖动窗口；最右是页面操作，给系统按钮留出位置 -->
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="PaneHeaderColumn" Width="88" />
+                <ColumnDefinition x:Name="PaneHeaderColumn" Width="108" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Image Source="/Assets/WindowIcon.ico" Width="20" Height="20" Margin="14,0,0,0"
+            <Image Source="/Assets/WindowIcon.ico" Width="22" Height="22" Margin="23,0,0,0"
                    HorizontalAlignment="Left" VerticalAlignment="Center"
                    AutomationProperties.AccessibilityView="Raw" />
-            <Button Width="40" Height="36" Padding="0" Margin="48,0,0,0"
+            <Button x:Name="PaneToggleButton" Width="32" Height="32" Padding="0" Margin="53,0,0,0"
                     Style="{StaticResource SubtleButtonStyle}" Click="PaneToggle_Click"
-                    AutomationProperties.Name="展开或收起导航" ToolTipService.ToolTip="展开或收起导航">
-                <FontIcon Glyph="&#xE700;" FontSize="16" />
+                    AutomationProperties.Name="收起侧栏" ToolTipService.ToolTip="收起侧栏">
+                <!-- 两个单箭头错开叠成双箭头，和 CC Switch 一样：展开时朝左，收起时朝右 -->
+                <Grid>
+                    <FontIcon x:Name="PaneToggleChevronLeft" Glyph="&#xE76B;" FontSize="14" Margin="0,0,6,0" />
+                    <FontIcon x:Name="PaneToggleChevronRight" Glyph="&#xE76B;" FontSize="14" Margin="6,0,0,0" />
+                </Grid>
             </Button>
             <Grid x:Name="AppTitleBar" Grid.Column="1" Background="Transparent" />
-            <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Margin="24,0,16,0"
+            <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="24,0,0,0"
                   VerticalAlignment="Center" IsHitTestVisible="False">
                 <ContentPresenter x:Name="PageIcon" VerticalAlignment="Center"
                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                <TextBlock x:Name="PageTitle" Grid.Column="1" FontSize="16" FontWeight="SemiBold"
-                           VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock x:Name="PageSubtitle" Grid.Column="2" Margin="2,1,0,0" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <!-- 标题和副标题同一行、同一基线，放不下时从末尾省略 -->
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.HeadingLevel="Level1">
+                    <Run x:Name="PageTitle" FontSize="24" FontWeight="SemiBold" /><Run x:Name="PageSubtitle" FontSize="16"
+                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </TextBlock>
             </Grid>
             <ContentPresenter x:Name="PageActions" Grid.Column="2" VerticalAlignment="Center" />
         </Grid>
 
-        <!-- 窗口宽时侧栏默认展开显示文字，窄时只显示图标 -->
+        <!-- 侧栏始终和正文并排：展开时把顶栏标题和正文一起往右推，收起时只剩图标列 -->
         <NavigationView
             x:Name="NavigationViewControl"
             Grid.Row="1"
@@ -119,10 +112,9 @@
             IsPaneToggleButtonVisible="False"
             SelectedItem="{x:Bind ViewModel.Selected, Mode=OneWay}"
             IsSettingsVisible="True"
-            PaneDisplayMode="Auto"
-            CompactModeThresholdWidth="0"
-            ExpandedModeThresholdWidth="1000"
-            OpenPaneLength="200"
+            PaneDisplayMode="Left"
+            CompactPaneLength="108"
+            OpenPaneLength="240"
             AlwaysShowHeader="False">
             <NavigationView.MenuItems>
 
