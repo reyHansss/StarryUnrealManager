@@ -239,6 +239,18 @@
                                 ValueChanged="CardOpacitySlider_OnValueChanged" />
                     </controls:SettingsCard>
 
+                    <controls:SettingsCard x:Uid="Settings_ChromeOpacity">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xF246;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <Slider x:Name="ChromeOpacitySlider"
+                                MinWidth="240"
+                                Minimum="0" Maximum="100"
+                                StepFrequency="0.1" SmallChange="1" LargeChange="10"
+                                SnapsTo="StepValues"
+                                ValueChanged="ChromeOpacitySlider_OnValueChanged" />
+                    </controls:SettingsCard>
+
                     <controls:SettingsCard Header="显示背景图片" ContentAlignment="Right">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xEB9F;" />

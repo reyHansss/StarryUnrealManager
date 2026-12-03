@@ -89,13 +89,19 @@
     <value>Page opacity</value>
   </data>
   <data name="Settings_PageOpacity.Description" xml:space="preserve">
-    <value>Controls the page, title bar and sidebar backgrounds, from visible wallpaper at 0% to a solid theme color at 100%.</value>
+    <value>Controls the page background, from visible wallpaper at 0% to a solid theme color at 100%.</value>
   </data>
   <data name="Settings_CardOpacity.Header" xml:space="preserve">
     <value>Card opacity</value>
   </data>
   <data name="Settings_CardOpacity.Description" xml:space="preserve">
     <value>Adjusts card backgrounds independently, keeping text and controls fully visible.</value>
+  </data>
+  <data name="Settings_ChromeOpacity.Header" xml:space="preserve">
+    <value>Title bar and sidebar opacity</value>
+  </data>
+  <data name="Settings_ChromeOpacity.Description" xml:space="preserve">
+    <value>Adds a frosted layer over the page background, from blur only at 0% to a solid theme color at 100%.</value>
   </data>
   <data name="Settings_Wallpaper.Header" xml:space="preserve">
     <value>Background image</value>

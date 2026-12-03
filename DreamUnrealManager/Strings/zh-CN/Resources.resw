@@ -80,13 +80,19 @@
     <value>页面不透明度</value>
   </data>
   <data name="Settings_PageOpacity.Description" xml:space="preserve">
-    <value>控制页面、顶栏和侧栏底色对壁纸的覆盖程度，0% 显示壁纸，100% 为主题纯色。</value>
+    <value>控制页面底色对壁纸的覆盖程度，0% 显示壁纸，100% 为主题纯色。</value>
   </data>
   <data name="Settings_CardOpacity.Header" xml:space="preserve">
     <value>卡片不透明度</value>
   </data>
   <data name="Settings_CardOpacity.Description" xml:space="preserve">
     <value>独立调节卡片底色的透明度，文字和控件保持清晰。</value>
+  </data>
+  <data name="Settings_ChromeOpacity.Header" xml:space="preserve">
+    <value>顶栏和侧栏不透明度</value>
+  </data>
+  <data name="Settings_ChromeOpacity.Description" xml:space="preserve">
+    <value>在页面底色上再叠一层磨砂，0% 只做模糊，100% 为主题纯色。</value>
   </data>
   <data name="Settings_Wallpaper.Header" xml:space="preserve">
     <value>背景图片</value>

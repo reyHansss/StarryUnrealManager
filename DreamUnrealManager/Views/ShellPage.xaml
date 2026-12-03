@@ -49,7 +49,7 @@
             <RowDefinition x:Name="TitleBarRow" Height="64" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <!-- 整窗铺一张壁纸，再盖一层磨砂玻璃，顶栏和侧栏透出的就是模糊的壁纸 -->
+        <!-- 整窗铺壁纸和页面底色，顶栏和侧栏再像卡片一样叠一层磨砂，透出的是模糊的壁纸 -->
         <Grid Grid.RowSpan="2" IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
             <Grid.Background>
                 <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}"
@@ -57,6 +57,7 @@
                             Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
             </Grid.Background>
         </Grid>
+        <Border Grid.RowSpan="2" Background="{ThemeResource ContentWashBrush}" IsHitTestVisible="False" />
         <Border Grid.RowSpan="2" Background="{ThemeResource ChromeGlassBrush}" IsHitTestVisible="False" />
 
         <!-- 顶栏：左侧和收起的侧栏同宽，放 logo 和开合按钮；之后是当前页的图标、标题和副标题，标题区可拖动窗口；

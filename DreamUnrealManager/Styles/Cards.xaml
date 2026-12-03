@@ -14,9 +14,9 @@
             <SolidColorBrush x:Key="SettingsCardBackgroundPressed" Color="#262626" />
             <SolidColorBrush x:Key="SettingsCardBackgroundDisabled" Color="#2A2A2A" />
             <SolidColorBrush x:Key="ExpanderContentBackground" Color="#333333" />
-            <!-- 顶栏和侧栏共用的磨砂玻璃，TintOpacity 跟着「页面不透明度」设置改 -->
-            <AcrylicBrush x:Key="ChromeGlassBrush" TintColor="#202020" TintOpacity="0.6"
-                          TintLuminosityOpacity="0.6" FallbackColor="#202020" />
+            <!-- 顶栏和侧栏共用的磨砂层，像卡片一样叠在页面底色上；TintOpacity 和 TintLuminosityOpacity 都跟着「顶栏和侧栏不透明度」设置改，为 0 时只剩模糊 -->
+            <AcrylicBrush x:Key="ChromeGlassBrush" TintColor="#202020" TintOpacity="0.4"
+                          TintLuminosityOpacity="0.4" FallbackColor="#202020" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#F3F3F3" />
@@ -29,9 +29,9 @@
             <SolidColorBrush x:Key="SettingsCardBackgroundPressed" Color="#EFEFEF" />
             <SolidColorBrush x:Key="SettingsCardBackgroundDisabled" Color="#F4F4F4" />
             <SolidColorBrush x:Key="ExpanderContentBackground" Color="#F6F6F6" />
-            <!-- 顶栏和侧栏共用的磨砂玻璃，TintOpacity 跟着「页面不透明度」设置改 -->
-            <AcrylicBrush x:Key="ChromeGlassBrush" TintColor="#F3F3F3" TintOpacity="0.6"
-                          TintLuminosityOpacity="0.5" FallbackColor="#F3F3F3" />
+            <!-- 顶栏和侧栏共用的磨砂层，像卡片一样叠在页面底色上；TintOpacity 和 TintLuminosityOpacity 都跟着「顶栏和侧栏不透明度」设置改，为 0 时只剩模糊 -->
+            <AcrylicBrush x:Key="ChromeGlassBrush" TintColor="#F3F3F3" TintOpacity="0.4"
+                          TintLuminosityOpacity="0.4" FallbackColor="#F3F3F3" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource SystemColorWindowColor}" />

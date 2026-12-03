@@ -87,6 +87,7 @@ namespace DreamUnrealManager.Views
             _loadingOpacitySettings = true;
             PageOpacitySlider.Value = appearanceSettings.PageOpacity * 100;
             CardOpacitySlider.Value = appearanceSettings.CardOpacity * 100;
+            ChromeOpacitySlider.Value = appearanceSettings.ChromeOpacity * 100;
             _loadingOpacitySettings = false;
 
             await CheckVersionAsync();
@@ -789,6 +790,12 @@ namespace DreamUnrealManager.Views
         {
             if (!_loadingOpacitySettings)
                 appearanceSettings.CardOpacity = e.NewValue / 100.0;
+        }
+
+        private void ChromeOpacitySlider_OnValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+        {
+            if (!_loadingOpacitySettings)
+                appearanceSettings.ChromeOpacity = e.NewValue / 100.0;
         }
 
         private void RiderLauncherMethodComboBox_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
