@@ -14,9 +14,8 @@ public sealed class FabOAuthTests
     private static readonly FabOAuthSettings Settings = new("dream-fab-test", "assets:read");
 
     [Fact]
-    public void UnconfiguredBuildDoesNotCreateAClient()
+    public void IncompleteConfigurationDoesNotCreateAClient()
     {
-        Assert.Null(FabOAuth.CreateForBuild());
         Assert.Null(FabOAuth.Create(null, Settings));
         Assert.Null(FabOAuth.Create(Endpoints, new("", "")));
     }
@@ -34,15 +33,22 @@ public sealed class FabOAuthTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task LoopbackChecksStateAndExchangesTheCodeWithPkce(bool validState)
+    [InlineData("")]
+    [InlineData("assets:read")]
+    public Task LoopbackExchangesCodeWithOptionalScope(string scope) =>
+        CheckLoopbackAsync(Settings with { Scope = scope }, validState: true);
+
+    [Fact]
+    public Task LoopbackRejectsMismatchedState() => CheckLoopbackAsync(Settings, validState: false);
+
+    private static async Task CheckLoopbackAsync(FabOAuthSettings settings, bool validState)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         using var browser = new HttpClient(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false });
         using var exchange = new TokenExchange();
         using var client = new HttpClient(exchange);
-        var oauth = FabOAuth.Create(Endpoints, Settings, client)!;
+        var oauth = FabOAuth.Create(Endpoints, settings, client);
+        Assert.NotNull(oauth);
         string? challenge = null;
         string? redirect = null;
         Task<HttpResponseMessage>? callback = null;
@@ -50,8 +56,8 @@ public sealed class FabOAuthTests
         {
             Assert.Equal(Endpoints.Authorize.GetLeftPart(UriPartial.Path), authorization.GetLeftPart(UriPartial.Path));
             var query = HttpUtility.ParseQueryString(authorization.Query);
-            Assert.Equal(Settings.ClientId, query["client_id"]);
-            Assert.Equal(Settings.Scope, query["scope"]);
+            Assert.Equal(settings.ClientId, query["client_id"]);
+            Assert.Equal(settings.Scope is "" ? null : settings.Scope, query["scope"]);
             Assert.Equal("code", query["response_type"]);
             Assert.Equal("S256", query["code_challenge_method"]);
             challenge = query["code_challenge"];
@@ -81,7 +87,7 @@ public sealed class FabOAuthTests
         Assert.Equal(Endpoints.Token, exchange.Endpoint);
         var form = HttpUtility.ParseQueryString(exchange.Form!);
         Assert.Equal("authorization_code", form["grant_type"]);
-        Assert.Equal(Settings.ClientId, form["client_id"]);
+        Assert.Equal(settings.ClientId, form["client_id"]);
         Assert.Equal("synthetic-code", form["code"]);
         Assert.Equal(redirect, form["redirect_uri"]);
         Assert.Null(form["client_secret"]);

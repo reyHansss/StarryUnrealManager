@@ -53,7 +53,8 @@ internal sealed class FabOAuth
             var query = HttpUtility.ParseQueryString("");
             query["response_type"] = "code";
             query["client_id"] = _settings.ClientId;
-            query["scope"] = _settings.Scope;
+            if (_settings.Scope.Length > 0)
+                query["scope"] = _settings.Scope;
             query["redirect_uri"] = redirect;
             query["state"] = state;
             query["code_challenge"] = challenge;
@@ -184,9 +185,10 @@ internal sealed class FabOAuth
                 || type.ValueKind != JsonValueKind.String || !string.Equals(type.GetString(), "Bearer", StringComparison.OrdinalIgnoreCase)
                 || expires.ValueKind != JsonValueKind.Number || !expires.TryGetInt32(out var seconds) || seconds is <= 0 or > 2592000)
                 throw InvalidTokenResponse();
-            if (fields.TryGetValue("scope", out var scope) && (scope.ValueKind != JsonValueKind.String
-                || !(settings with { Scope = scope.GetString() ?? "" }).IsValid
-                || settings.Scope.Split(' ').Except(scope.GetString()!.Split(' '), StringComparer.Ordinal).Any()))
+            if (fields.TryGetValue("scope", out var scope)
+                && (scope.ValueKind != JsonValueKind.String || scope.GetString() is not string grantedScope
+                    || !FabOAuthSettings.IsValidScope(grantedScope)
+                    || (settings.Scope.Length > 0 && settings.Scope.Split(' ').Except(grantedScope.Split(' '), StringComparer.Ordinal).Any())))
                 throw new FabOAuthFailure("OAuth 授权未包含设置要求的 scope。");
             return (value, DateTimeOffset.UtcNow.AddSeconds(seconds));
         }

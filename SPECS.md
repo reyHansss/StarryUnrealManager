@@ -12,9 +12,11 @@
 
 ### 本应用的 OAuth 配置
 
-在 [`DreamUnrealManager/Services/FabOAuthOptions.cs`](./DreamUnrealManager/Services/FabOAuthOptions.cs) 填写获准的桌面公开客户端 `ClientId` 和 `Scope`。多个 scope 用一个空格隔开。为该应用注册 `http://127.0.0.1/fab/oauth/callback`，允许由操作系统分配回调端口，并启用授权码和 PKCE S256。客户端认证方式为 `none`。
+在 [`DreamUnrealManager/Services/FabOAuthOptions.cs`](./DreamUnrealManager/Services/FabOAuthOptions.cs) 填写本应用获准使用的桌面公开客户端 `ClientId`，以及同一发行者的授权端点 `AuthorizeUrl` 和令牌端点 `TokenUrl`。默认均为空。端点须为绝对 HTTPS URL，且没有查询参数、片段或用户信息。`Scope` 可留空，此时授权请求省略 `scope`，由发行者决定默认授权范围。填写多个 scope 时用一个空格隔开。
 
-构建属性 `FabOAuthAuthorizeUrl` 和 `FabOAuthTokenUrl` 分别填入同一获准发行者的授权及令牌 HTTPS 端点。地址须为绝对 URL，且没有查询参数、片段或用户信息。两个属性作为程序集元数据写入，示例中的变量由构建者提供。
+为本应用注册 `http://127.0.0.1/fab/oauth/callback`，允许由操作系统分配回调端口，并启用授权码和 PKCE S256。客户端认证方式为 `none`。
+
+构建时仍可通过 `FabOAuthAuthorizeUrl` 和 `FabOAuthTokenUrl` 分别覆盖源码中的授权端点和令牌端点。非空构建属性作为程序集元数据写入，并优先于对应源码值。
 
 ```powershell
 msbuild .\DreamUnrealManager\DreamUnrealManager.csproj -restore -t:Build `
@@ -22,7 +24,7 @@ msbuild .\DreamUnrealManager\DreamUnrealManager.csproj -restore -t:Build `
   "-p:FabOAuthAuthorizeUrl=$authorizeEndpoint" "-p:FabOAuthTokenUrl=$tokenEndpoint"
 ```
 
-`FabOAuth.CreateForBuild()` 读取源码设置和程序集元数据。默认值为空，配置不完整时返回空。辅助代码保留浏览器授权、回环回调和令牌校验。应用页目前使用官方网页入口，等待获准的 Fab 资产库和 UE 包接口后再调用该授权流程。OAuth 配置本身无法接通资产下载。
+`FabOAuth.CreateForBuild()` 在必填配置缺失或无效时返回空。OAuth 辅助代码目前尚未由 Fab 页调用。Fab 页仍通过系统浏览器打开官方资产库。
 
 ## 当期限免
 

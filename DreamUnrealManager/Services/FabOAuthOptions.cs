@@ -7,6 +7,8 @@ internal static class FabOAuthOptions
 {
     // Use this application's registered public client. A desktop build contains no client secret.
     internal const string ClientId = "";
+    internal const string AuthorizeUrl = "";
+    internal const string TokenUrl = "";
     internal const string Scope = "";
 
     internal static FabOAuthSettings ForBuild { get; } = new(ClientId, Scope);
@@ -15,7 +17,8 @@ internal static class FabOAuthOptions
     {
         var metadata = typeof(FabOAuthOptions).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToArray();
         string? Read(string name) => metadata.FirstOrDefault(item => item.Key == name)?.Value;
-        return FabOAuthEndpoints.Parse(Read("FabOAuthAuthorizeUrl"), Read("FabOAuthTokenUrl"));
+        return FabOAuthEndpoints.Parse(Read("FabOAuthAuthorizeUrl") ?? AuthorizeUrl,
+            Read("FabOAuthTokenUrl") ?? TokenUrl);
     }
 }
 
@@ -47,6 +50,8 @@ internal sealed record FabOAuthSettings(string ClientId, string Scope)
 {
     public bool IsValid => ClientId is { Length: > 0 and <= 256 }
         && ClientId.All(c => c is >= '!' and <= '~')
-        && Scope is { Length: > 0 and <= 512 }
-        && Regex.IsMatch(Scope, "\\A[!#-\\[\\]-~]+( [!#-\\[\\]-~]+)*\\z");
+        && (Scope is "" || IsValidScope(Scope));
+
+    internal static bool IsValidScope(string scope) => scope is { Length: > 0 and <= 512 }
+        && Regex.IsMatch(scope, "\\A[!#-\\[\\]-~]+( [!#-\\[\\]-~]+)*\\z");
 }
