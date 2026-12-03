@@ -41,7 +41,7 @@ public sealed partial class PluginsBuildPage
         ModuleList.ItemsSource = null;
         ModuleTarget.ItemsSource = null;
         ModuleTarget.Text = "";
-        ModuleScanStatus.Text = "目标引擎已更改，请载入模块。";
+        SetModuleStatus("目标引擎已更改，请重新载入模块。");
     }
 
     private async void ScanModules_Click(object sender, RoutedEventArgs e)
@@ -49,18 +49,18 @@ public sealed partial class PluginsBuildPage
         var enginePath = GetSelectedEngine()?.EnginePath;
         if (string.IsNullOrWhiteSpace(enginePath))
         {
-            ModuleScanStatus.Text = "请先选择目标引擎。";
+            SetModuleStatus("请先选择目标引擎。");
             return;
         }
 
-        ScanModulesButton.IsEnabled = false;
-        ModuleScanStatus.Text = "正在读取模块和 Target…";
+        SetModuleScanning(true);
+        SetModuleStatus("正在读取模块和 Target…");
         try
         {
             var catalog = await Task.Run(() => ModuleBuildService.Scan(enginePath));
             if (!string.Equals(enginePath, GetSelectedEngine()?.EnginePath, StringComparison.OrdinalIgnoreCase))
             {
-                ModuleScanStatus.Text = "目标引擎已更改，请重新载入模块。";
+                SetModuleStatus("目标引擎已更改，请重新载入模块。");
                 return;
             }
 
@@ -85,12 +85,25 @@ public sealed partial class PluginsBuildPage
         }
         catch (Exception ex)
         {
-            ModuleScanStatus.Text = $"载入模块失败：{ex.Message}";
+            SetModuleStatus($"载入模块失败：{ex.Message}");
         }
         finally
         {
-            ScanModulesButton.IsEnabled = true;
+            SetModuleScanning(false);
         }
+    }
+
+    private void SetModuleScanning(bool scanning)
+    {
+        ScanModulesButton.IsEnabled = !scanning;
+        ScanModulesIcon.Visibility = scanning ? Visibility.Collapsed : Visibility.Visible;
+        ScanModulesProgress.IsActive = scanning;
+    }
+
+    private void SetModuleStatus(string status)
+    {
+        ModuleSelectedCount.Text = "";
+        ModuleScanStatus.Text = status;
     }
 
     private void SetModuleCatalog(ModuleCatalog? catalog)
@@ -102,9 +115,13 @@ public sealed partial class PluginsBuildPage
         if (catalog is not null)
             foreach (var module in catalog.Modules)
                 module.PropertyChanged += ModuleSelection_Changed;
+        ModuleListArea.Visibility = catalog is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ModuleFilter_Changed(object sender, RoutedEventArgs e) => UpdateModuleFilter();
+
+    private void ModuleFilter_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) =>
+        UpdateModuleFilter();
 
     private void ModuleSelection_Changed(object? sender, PropertyChangedEventArgs e)
     {
@@ -131,7 +148,10 @@ public sealed partial class PluginsBuildPage
     private void UpdateModuleCount(int visibleCount)
     {
         var modules = _moduleCatalog!.Modules;
-        ModuleScanStatus.Text = $"已选 {modules.Count(module => module.IsSelected)} 个，显示 {visibleCount} / {modules.Count} 个";
+        ModuleSelectedCount.Text = $"已选 {modules.Count(module => module.IsSelected)} 个";
+        ModuleScanStatus.Text = visibleCount == modules.Count
+            ? $" · 共 {modules.Count} 个" : $" · 显示 {visibleCount} / {modules.Count} 个";
+        ModuleListEmpty.Visibility = visibleCount == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private (UnrealEngineInfo Engine, ProcessStartInfo Command) ReadModuleBuild()

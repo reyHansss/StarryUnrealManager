@@ -204,35 +204,63 @@
 
                 <Border x:Name="ModuleBuildPanel" Style="{StaticResource CardStyle}" Visibility="Collapsed">
                     <StackPanel Spacing="12">
-                        <TextBlock Text="模块选择" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Text="编译引擎源码模块需使用源码版引擎。" TextWrapping="Wrap"
-                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="ModuleFilter" PlaceholderText="按模块名搜索" VerticalAlignment="Center"
-                                     AutomationProperties.Name="搜索模块" TextChanged="ModuleFilter_Changed" />
-                            <Button x:Name="ScanModulesButton" Grid.Column="1" Width="36" Height="32" Padding="0"
-                                    VerticalAlignment="Center" Click="ScanModules_Click"
-                                    AutomationProperties.Name="刷新模块" ToolTipService.ToolTip="载入或刷新模块列表">
-                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE72C;" FontSize="16" />
-                            </Button>
-                            <ToggleSwitch x:Name="ModuleSelectedOnly" Grid.Column="2" MinWidth="0" Margin="4,0,0,0"
-                                          VerticalAlignment="Center" OnContent="只显示已选模块" OffContent="只显示已选模块"
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="模块选择" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock Text="编译引擎源码模块需使用源码版引擎。" TextWrapping="Wrap"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <!-- 筛选：搜索框占满剩余宽度，开关贴齐右缘 -->
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                            <AutoSuggestBox x:Name="ModuleFilter" PlaceholderText="按模块名搜索" QueryIcon="Find"
+                                            VerticalAlignment="Center" AutomationProperties.Name="搜索模块"
+                                            TextChanged="ModuleFilter_TextChanged" />
+                            <TextBlock Grid.Column="1" Margin="4,0,0,0" Text="只显示已选模块" VerticalAlignment="Center" />
+                            <!-- 模板在滑块右侧给文字留了 12 的空列，这里抵消它，焦点框也随之对称 -->
+                            <ToggleSwitch x:Name="ModuleSelectedOnly" Grid.Column="2" MinWidth="0" Margin="0,0,-12,0"
+                                          FocusVisualMargin="-7,-3,5,-3" OnContent="" OffContent=""
                                           AutomationProperties.Name="只显示已选模块" Toggled="ModuleFilter_Changed" />
                         </Grid>
-                        <TextBlock x:Name="ModuleScanStatus" Text="选择引擎后点击刷新图标载入模块。"
-                                   Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <ListView x:Name="ModuleList" MaxHeight="220" SelectionMode="None"
-                                  ScrollViewer.IsVerticalScrollChainingEnabled="False"
-                                  AutomationProperties.Name="可构建模块">
-                            <ListView.ItemTemplate>
-                                <DataTemplate x:DataType="services:BuildModule">
-                                    <CheckBox Content="{x:Bind Name}" IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
-                                              ToolTipService.ToolTip="{x:Bind RulesPath}" />
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
+
+                        <!-- 模块列表：标题栏放计数、状态和刷新，首次载入也用这个刷新箭头 -->
+                        <Border Style="{StaticResource SubCardStyle}" Padding="0">
+                            <StackPanel>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="16,4,4,4" MinHeight="40">
+                                    <TextBlock Margin="0,6" VerticalAlignment="Center" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                                        <Run x:Name="ModuleSelectedCount" FontWeight="SemiBold"
+                                             Foreground="{ThemeResource TextFillColorPrimaryBrush}" /><Run x:Name="ModuleScanStatus"
+                                             Text="点击右侧刷新箭头，载入所选引擎的模块。" />
+                                    </TextBlock>
+                                    <Button x:Name="ScanModulesButton" Grid.Column="1" Width="32" Height="32" Padding="0"
+                                            Style="{StaticResource SubtleButtonStyle}" Click="ScanModules_Click"
+                                            AutomationProperties.Name="刷新模块" ToolTipService.ToolTip="载入或刷新模块列表">
+                                        <Grid>
+                                            <FontIcon x:Name="ScanModulesIcon" Glyph="&#xE72C;" FontSize="16" />
+                                            <ProgressRing x:Name="ScanModulesProgress" Width="16" Height="16" IsActive="False" />
+                                        </Grid>
+                                    </Button>
+                                </Grid>
+                                <Grid x:Name="ModuleListArea" BorderThickness="0,1,0,0" Visibility="Collapsed"
+                                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                                    <!-- 7 行半的高度，露出半行提示还能滚动 -->
+                                    <ListView x:Name="ModuleList" MaxHeight="304" Padding="0,4" SelectionMode="None"
+                                              ScrollViewer.IsVerticalScrollChainingEnabled="False"
+                                              AutomationProperties.Name="可构建模块">
+                                        <ListView.ItemTemplate>
+                                            <DataTemplate x:DataType="services:BuildModule">
+                                                <CheckBox Content="{x:Bind Name}" IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
+                                                          HorizontalAlignment="Stretch" ToolTipService.ToolTip="{x:Bind RulesPath}" />
+                                            </DataTemplate>
+                                        </ListView.ItemTemplate>
+                                    </ListView>
+                                    <TextBlock x:Name="ModuleListEmpty" Margin="16,12" Visibility="Collapsed"
+                                               Text="没有符合条件的模块。"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
 
