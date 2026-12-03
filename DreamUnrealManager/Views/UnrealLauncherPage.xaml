@@ -7,6 +7,7 @@
     xmlns:vm="using:DreamUnrealManager.ViewModels"
     xmlns:models="using:DreamUnrealManager.Models"
     xmlns:helpers="using:DreamUnrealManager.Helpers"
+    helpers:PageHeader.Subtitle="管理已安装的引擎版本"
     mc:Ignorable="d">
 
     <Page.DataContext>
@@ -24,16 +25,11 @@
         <helpers:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
     </Page.Resources>
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
-        <!-- 页面标题 -->
-        <TextBlock Text="引擎管理器"
-                   Style="{StaticResource TitleTextBlockStyle}"
-                   Margin="24,24,24,0" />
-
+    <Grid RowDefinitions="Auto,*,Auto">
         <!-- 过滤 / 操作工具栏卡片 -->
-        <Border Grid.Row="1"
+        <Border
                 Style="{StaticResource CardStyle}"
-                Margin="24,16,24,8">
+                Margin="24,24,24,8">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -77,7 +73,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="2"
+        <Grid Grid.Row="1"
               HorizontalAlignment="Stretch">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
@@ -220,7 +216,7 @@
 
 
         <!-- 状态栏 -->
-        <InfoBar Grid.Row="3"
+        <InfoBar Grid.Row="2"
                  IsOpen="True"
                  IsIconVisible="False"
                  Severity="Informational"

@@ -6,6 +6,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:services="using:DreamUnrealManager.Services"
+    xmlns:helpers="using:DreamUnrealManager.Helpers"
+    helpers:PageHeader.Subtitle="插件打包和引擎模块编译"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -43,25 +45,22 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="24" Spacing="16">
 
-                <!-- 页面标题：左侧标题，右侧切换构建内容 -->
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <TextBlock Text="构建" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
-                    <controls:Segmented x:Name="BuildKind" Grid.Column="1" SelectedIndex="0" VerticalAlignment="Center"
-                                        AutomationProperties.Name="构建内容" SelectionChanged="BuildKind_Changed">
-                        <controls:SegmentedItem>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xEA86;" />
-                                <TextBlock Text="插件打包" />
-                            </StackPanel>
-                        </controls:SegmentedItem>
-                        <controls:SegmentedItem>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xF158;" />
-                                <TextBlock Text="引擎模块" />
-                            </StackPanel>
-                        </controls:SegmentedItem>
-                    </controls:Segmented>
-                </Grid>
+                <!-- 构建内容切换，页面标题在外壳顶栏 -->
+                <controls:Segmented x:Name="BuildKind" SelectedIndex="0" HorizontalAlignment="Left"
+                                    AutomationProperties.Name="构建内容" SelectionChanged="BuildKind_Changed">
+                    <controls:SegmentedItem>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xEA86;" />
+                            <TextBlock Text="插件打包" />
+                        </StackPanel>
+                    </controls:SegmentedItem>
+                    <controls:SegmentedItem>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xF158;" />
+                            <TextBlock Text="引擎模块" />
+                        </StackPanel>
+                    </controls:SegmentedItem>
+                </controls:Segmented>
 
                 <!-- 插件信息卡片 -->
                 <Border x:Name="PluginBuildPanel" Style="{StaticResource CardStyle}">

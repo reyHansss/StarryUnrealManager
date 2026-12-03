@@ -1,7 +1,9 @@
 <Page
     x:Class="DreamUnrealManager.Views.FabPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:helpers="using:DreamUnrealManager.Helpers"
+    helpers:PageHeader.Subtitle="下载已购资产和领取限免">
 
     <Pivot SelectionChanged="Tab_Changed">
         <PivotItem Header="下载">

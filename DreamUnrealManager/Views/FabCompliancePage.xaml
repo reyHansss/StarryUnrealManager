@@ -4,22 +4,19 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:helpers="using:DreamUnrealManager.Helpers"
+    helpers:PageHeader.Subtitle="上架 Fab 前检查插件"
     mc:Ignorable="d">
 
     <Grid x:Name="ContentArea">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="20" Spacing="20">
+            <StackPanel Margin="24" Spacing="20">
 
-                <!-- 页面标题 -->
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Fab 上架合规检查"
-                               FontSize="28"
-                               FontWeight="SemiBold" />
-                    <TextBlock Text="依据 Epic Fab《Technical Review Checklist》对插件进行自动 + 人工合规检查，帮助你在上传前发现常见退回问题。"
-                               FontSize="13"
-                               TextWrapping="Wrap"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
+                <!-- 说明，页面标题在外壳顶栏 -->
+                <TextBlock Text="依据 Epic Fab《Technical Review Checklist》对插件进行自动 + 人工合规检查，帮助你在上传前发现常见退回问题。"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
                 <!-- 选择插件 -->
                 <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"

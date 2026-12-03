@@ -7,6 +7,7 @@
     xmlns:models="using:DreamUnrealManager.Models"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:helpers="using:DreamUnrealManager.Helpers"
+    helpers:PageHeader.Subtitle="选择并启动你的 Unreal Engine 项目"
     mc:Ignorable="d">
 
     <!-- ========== 全局资源 ========== -->
@@ -507,26 +508,17 @@
     <!-- ========== 页面布局 ========== -->
     <Grid x:Name="ContentArea">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />   <!-- 标题 -->
             <RowDefinition Height="Auto" />   <!-- 工具栏 -->
             <RowDefinition Height="Auto" />   <!-- 筛选栏 -->
             <RowDefinition Height="*" />      <!-- 列表 -->
             <RowDefinition Height="Auto" />   <!-- 状态栏 -->
         </Grid.RowDefinitions>
 
-        <!-- 标题 -->
-        <StackPanel Grid.Row="0" Margin="24,24,24,4" Spacing="4">
-            <TextBlock Text="项目启动器" Style="{StaticResource TitleTextBlockStyle}" />
-            <TextBlock Text="选择并启动你的 Unreal Engine 项目"
-                       Style="{StaticResource CaptionTextBlockStyle}"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        </StackPanel>
-
         <!-- 工具栏 -->
-        <Border Grid.Row="1"
+        <Border Grid.Row="0"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="0,1,0,1"
+                BorderThickness="0,0,0,1"
                 Padding="24,12">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -602,7 +594,7 @@
         </Border>
 
         <!-- 筛选栏 -->
-        <Border Grid.Row="2"
+        <Border Grid.Row="1"
                 Background="{ThemeResource LayerFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                 BorderThickness="0,0,0,1"
@@ -676,7 +668,7 @@
 
         <!-- 内容区 -->
 
-        <Grid Grid.Row="3" Margin="24,0,24,12" CornerRadius="0,0,8,8">
+        <Grid Grid.Row="2" Margin="24,0,24,12" CornerRadius="0,0,8,8">
             
             <!-- 空状态 -->
             <StackPanel x:Name="EmptyStatePanel"
@@ -743,7 +735,7 @@
 
 
         <!-- 底部状态条 -->
-        <Border Grid.Row="4"
+        <Border Grid.Row="3"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="0,1,0,0"

@@ -41,7 +41,25 @@
         </ResourceDictionary>
     </Page.Resources>
 
-    <Grid SizeChanged="ShellRoot_SizeChanged">
+    <Grid x:Name="ShellRoot" SizeChanged="ShellRoot_SizeChanged">
+        <!-- 窗口窄时顶栏只留标题，副标题挤不下就不显示 -->
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="WideTopBar">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="800" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="NarrowTopBar">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="PageSubtitle.Visibility" Value="Collapsed" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <Grid.RowDefinitions>
             <RowDefinition x:Name="TitleBarRow" Height="48" />
             <RowDefinition Height="*" />
@@ -64,19 +82,36 @@
             </Grid.Background>
         </Grid>
 
-        <!-- 顶栏：logo 在左上角、正对侧栏图标列，右边是展开侧栏按钮，其余空白用来拖动窗口 -->
-        <Grid ColumnDefinitions="48,Auto,*">
-            <Image Source="/Assets/WindowIcon.ico" Width="20" Height="20"
-                   HorizontalAlignment="Center" VerticalAlignment="Center"
+        <!-- 顶栏：左侧和侧栏同宽，logo 正对侧栏图标列、右边是展开按钮；之后是当前页的图标、标题和副标题，
+             标题区可拖动窗口；最右是页面操作，给系统按钮留出位置 -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="PaneHeaderColumn" Width="88" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Image Source="/Assets/WindowIcon.ico" Width="20" Height="20" Margin="14,0,0,0"
+                   HorizontalAlignment="Left" VerticalAlignment="Center"
                    AutomationProperties.AccessibilityView="Raw" />
-            <Button Grid.Column="1" Width="40" Height="36" Padding="0"
+            <Button Width="40" Height="36" Padding="0" Margin="48,0,0,0"
                     Style="{StaticResource SubtleButtonStyle}" Click="PaneToggle_Click"
                     AutomationProperties.Name="展开或收起导航" ToolTipService.ToolTip="展开或收起导航">
                 <FontIcon Glyph="&#xE700;" FontSize="16" />
             </Button>
-            <Grid x:Name="AppTitleBar" Grid.Column="2" Background="Transparent" />
+            <Grid x:Name="AppTitleBar" Grid.Column="1" Background="Transparent" />
+            <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Margin="24,0,16,0"
+                  VerticalAlignment="Center" IsHitTestVisible="False">
+                <ContentPresenter x:Name="PageIcon" VerticalAlignment="Center"
+                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                <TextBlock x:Name="PageTitle" Grid.Column="1" FontSize="16" FontWeight="SemiBold"
+                           VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock x:Name="PageSubtitle" Grid.Column="2" Margin="2,1,0,0" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
+            <ContentPresenter x:Name="PageActions" Grid.Column="2" VerticalAlignment="Center" />
         </Grid>
 
+        <!-- 窗口宽时侧栏默认展开显示文字，窄时只显示图标 -->
         <NavigationView
             x:Name="NavigationViewControl"
             Grid.Row="1"
@@ -84,9 +119,11 @@
             IsPaneToggleButtonVisible="False"
             SelectedItem="{x:Bind ViewModel.Selected, Mode=OneWay}"
             IsSettingsVisible="True"
-            ExpandedModeThresholdWidth="1280"
-            AlwaysShowHeader="False"
-            PaneDisplayMode="LeftCompact">
+            PaneDisplayMode="Auto"
+            CompactModeThresholdWidth="0"
+            ExpandedModeThresholdWidth="1000"
+            OpenPaneLength="200"
+            AlwaysShowHeader="False">
             <NavigationView.MenuItems>
 
                 <NavigationViewItem x:Uid="Shell_Main" helpers:NavigationHelper.NavigateTo="DreamUnrealManager.ViewModels.MainViewModel">
@@ -118,6 +155,9 @@
                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEC7A;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+
+                <!-- 上面是日常工作流，下面是辅助工具 -->
+                <NavigationViewItemSeparator />
 
                 <NavigationViewItem x:Name="FabComplianceNavItem"
                                     x:Uid="Shell_FabCompliance"
