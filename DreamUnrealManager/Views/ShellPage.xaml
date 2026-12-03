@@ -42,7 +42,11 @@
     </Page.Resources>
 
     <Grid SizeChanged="ShellRoot_SizeChanged">
-        <Grid IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TitleBarRow" Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid Grid.RowSpan="2" IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
             <Grid.Background>
                 <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}"
                             Stretch="UniformToFill"
@@ -50,33 +54,34 @@
             </Grid.Background>
         </Grid>
         <!-- 顶栏和侧栏是整窗的一层磨砂玻璃，透出模糊的壁纸，没有拼缝 -->
-        <Border Background="{ThemeResource ChromeAcrylicBrush}" IsHitTestVisible="False" />
+        <Border Grid.RowSpan="2" Background="{ThemeResource ChromeAcrylicBrush}" IsHitTestVisible="False" />
         <!-- 内容区再铺一张位置相同的壁纸，裁到顶栏下方、侧栏右侧，保持清晰 -->
-        <Grid x:Name="ContentWallpaper" IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
+        <Grid x:Name="ContentWallpaper" Grid.RowSpan="2" IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
             <Grid.Background>
                 <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}"
                             Stretch="UniformToFill"
                             Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
             </Grid.Background>
         </Grid>
-        <!-- 左边 48 留给汉堡按钮，拖动区域不挡它 -->
-        <Grid x:Name="AppTitleBar"
-              Margin="48,0,0,0"
-              Canvas.ZIndex="1"
-              Height="{Binding ElementName=NavigationViewControl, Path=CompactPaneLength}"
-              IsHitTestVisible="True"
-              VerticalAlignment="Top">
-            <Image Source="/Assets/WindowIcon.ico"
-                   Margin="8,0,0,0"
-                   HorizontalAlignment="Left"
-                   VerticalAlignment="Center"
-                   Width="16"
-                   Height="16" />
+
+        <!-- 顶栏：logo 在左上角、正对侧栏图标列，右边是展开侧栏按钮，其余空白用来拖动窗口 -->
+        <Grid ColumnDefinitions="48,Auto,*">
+            <Image Source="/Assets/WindowIcon.ico" Width="20" Height="20"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   AutomationProperties.AccessibilityView="Raw" />
+            <Button Grid.Column="1" Width="40" Height="36" Padding="0"
+                    Style="{StaticResource SubtleButtonStyle}" Click="PaneToggle_Click"
+                    AutomationProperties.Name="展开或收起导航" ToolTipService.ToolTip="展开或收起导航">
+                <FontIcon Glyph="&#xE700;" FontSize="16" />
+            </Button>
+            <Grid x:Name="AppTitleBar" Grid.Column="2" Background="Transparent" />
         </Grid>
+
         <NavigationView
             x:Name="NavigationViewControl"
-            Canvas.ZIndex="0"
+            Grid.Row="1"
             IsBackButtonVisible="Collapsed"
+            IsPaneToggleButtonVisible="False"
             SelectedItem="{x:Bind ViewModel.Selected, Mode=OneWay}"
             IsSettingsVisible="True"
             ExpandedModeThresholdWidth="1280"

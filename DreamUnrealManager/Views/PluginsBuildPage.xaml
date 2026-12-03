@@ -308,27 +308,29 @@
                         <TextBlock Text="构建配置"
                                    Style="{StaticResource SubtitleTextBlockStyle}" />
 
-                        <!-- 构建类型 -->
-                        <StackPanel Orientation="Horizontal" Spacing="20">
+                        <!-- 构建类型：窗口窄时选项换行，仍对齐在标签右侧 -->
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
                             <TextBlock Text="构建类型:"
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       VerticalAlignment="Center" />
-                            <RadioButton x:Name="DevelopmentRadio"
-                                         Content="Development"
-                                         IsChecked="True" />
-                            <RadioButton x:Name="ShippingRadio"
-                                         Content="Shipping" />
-                            <RadioButton x:Name="DebugRadio"
-                                         Content="Debug" />
-                        </StackPanel>
+                                       VerticalAlignment="Top" Margin="0,8,0,0" />
+                            <controls:WrapPanel Grid.Column="1" HorizontalSpacing="20">
+                                <RadioButton x:Name="DevelopmentRadio"
+                                             Content="Development"
+                                             IsChecked="True" />
+                                <RadioButton x:Name="ShippingRadio"
+                                             Content="Shipping" />
+                                <RadioButton x:Name="DebugRadio"
+                                             Content="Debug" />
+                            </controls:WrapPanel>
+                        </Grid>
 
                         <!-- 目标平台 -->
                         <StackPanel Spacing="10">
                             <TextBlock Text="目标平台:"
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <StackPanel Orientation="Horizontal" Spacing="12">
+                            <controls:WrapPanel HorizontalSpacing="12" VerticalSpacing="4">
                                 <CheckBox x:Name="Win64CheckBox"
                                           Content="Win64"
                                           IsChecked="True" />
@@ -342,7 +344,7 @@
                                           Content="Android" />
                                 <CheckBox x:Name="iOSCheckBox"
                                           Content="iOS" />
-                            </StackPanel>
+                            </controls:WrapPanel>
                         </StackPanel>
 
                         <!-- 额外选项 -->
@@ -639,11 +641,11 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- 操作按钮 -->
-                <StackPanel Orientation="Horizontal"
-                            HorizontalAlignment="Center"
-                            Spacing="12"
-                            Margin="0,4,0,8">
+                <!-- 操作按钮：窗口窄时换行 -->
+                <controls:WrapPanel HorizontalAlignment="Center"
+                                    HorizontalSpacing="12"
+                                    VerticalSpacing="12"
+                                    Margin="0,4,0,8">
                     <Button x:Name="PreviewCommandButton"
                             Content="预览命令"
                             MinWidth="120"
@@ -662,7 +664,7 @@
                             Content="打开输出目录"
                             MinWidth="120"
                             Click="OpenOutput_Click" />
-                </StackPanel>
+                </controls:WrapPanel>
 
             </StackPanel>
         </ScrollViewer>
