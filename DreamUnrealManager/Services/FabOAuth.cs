@@ -1,22 +1,43 @@
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Web;
 
 namespace DreamUnrealManager.Services;
 
-internal sealed class FabOAuth(FabEndpoints endpoints, HttpClient client)
+internal sealed class FabOAuth
 {
     internal const string CallbackPath = "/fab/oauth/callback";
+    private static readonly HttpClient Client = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        ConnectTimeout = TimeSpan.FromSeconds(15),
+        MaxResponseHeadersLength = 32,
+        ActivityHeadersPropagator = null
+    }) { Timeout = Timeout.InfiniteTimeSpan };
 
-    public async Task<(string Token, DateTimeOffset Expires)> SignInAsync(FabOAuthSettings settings,
+    private readonly FabOAuthEndpoints _endpoints;
+    private readonly FabOAuthSettings _settings;
+    private readonly HttpClient _client;
+
+    private FabOAuth(FabOAuthEndpoints endpoints, FabOAuthSettings settings, HttpClient client)
+        => (_endpoints, _settings, _client) = (endpoints, settings, client);
+
+    internal static FabOAuth? CreateForBuild() =>
+        Create(FabOAuthOptions.ReadBuildEndpoints(), FabOAuthOptions.ForBuild);
+
+    internal static FabOAuth? Create(FabOAuthEndpoints? endpoints, FabOAuthSettings settings, HttpClient? client = null) =>
+        endpoints is not null && settings.IsValid ? new(endpoints, settings, client ?? Client) : null;
+
+    public async Task<(string Token, DateTimeOffset Expires)> SignInAsync(
         Func<Uri, Task> openBrowser, CancellationToken cancellationToken)
     {
-        if (!settings.IsValid)
-            throw new FabFailure("此版本未配置本工具的 OAuth Client ID 和 scope。");
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(3));
@@ -31,45 +52,45 @@ internal sealed class FabOAuth(FabEndpoints endpoints, HttpClient client)
             var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
             var query = HttpUtility.ParseQueryString("");
             query["response_type"] = "code";
-            query["client_id"] = settings.ClientId;
-            query["scope"] = settings.Scope;
+            query["client_id"] = _settings.ClientId;
+            query["scope"] = _settings.Scope;
             query["redirect_uri"] = redirect;
             query["state"] = state;
             query["code_challenge"] = challenge;
             query["code_challenge_method"] = "S256";
             try
             {
-                await openBrowser(new UriBuilder(endpoints.Authorize) { Query = query.ToString() }.Uri)
+                await openBrowser(new UriBuilder(_endpoints.Authorize) { Query = query.ToString() }.Uri)
                     .WaitAsync(timeout.Token).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
             {
-                throw new FabFailure("无法打开系统浏览器。");
+                throw new FabOAuthFailure("无法打开系统浏览器。");
             }
 
             var code = await ReceiveCodeAsync(listener, new Uri(redirect).Authority, state, timeout.Token).ConfigureAwait(false);
             listener.Stop();
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoints.Token)
+            using var request = new HttpRequestMessage(HttpMethod.Post, _endpoints.Token)
             {
                 Content = new FormUrlEncodedContent(new Dictionary<string, string>
                 {
                     ["grant_type"] = "authorization_code",
-                    ["client_id"] = settings.ClientId,
+                    ["client_id"] = _settings.ClientId,
                     ["code"] = code,
                     ["redirect_uri"] = redirect,
                     ["code_verifier"] = verifier
                 })
             };
-            using var json = await FabConnection.ReadJsonAsync(client, request, oauth: true, 16 * 1024, timeout.Token).ConfigureAwait(false);
-            return ReadToken(json.RootElement, settings);
+            using var json = await ReadTokenResponseAsync(request, timeout.Token).ConfigureAwait(false);
+            return ReadToken(json.RootElement, _settings);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new FabFailure("浏览器登录超时。请重新登录。");
+            throw new FabOAuthFailure("浏览器登录超时。请重新登录。");
         }
         catch (SocketException)
         {
-            throw new FabFailure("无法打开本机 OAuth 回调监听。");
+            throw new FabOAuthFailure("无法打开本机 OAuth 回调监听。");
         }
         finally
         {
@@ -98,17 +119,17 @@ internal sealed class FabOAuth(FabEndpoints endpoints, HttpClient client)
                 var states = query.GetValues("state");
                 if (states is not [var received] || received.Length != state.Length
                     || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(received), Encoding.ASCII.GetBytes(state)))
-                    throw new FabFailure("OAuth 回调的 state 无效。请重新登录。");
+                    throw new FabOAuthFailure("OAuth 回调的 state 无效。请重新登录。");
 
                 if (query.GetValues("error") is not null)
-                    throw new FabFailure("浏览器登录未获得授权。");
+                    throw new FabOAuthFailure("浏览器登录未获得授权。");
                 if (query.GetValues("code") is not [var code] || code.Length is 0 or > 2048 || code.Any(c => c is < '!' or > '~'))
-                    throw new FabFailure("OAuth 回调缺少有效授权码。");
+                    throw new FabOAuthFailure("OAuth 回调缺少有效授权码。");
 
                 await ReplyAsync(stream, "200 OK", "Callback received. Return to Dream Unreal Manager.", socketTimeout.Token).ConfigureAwait(false);
                 return code;
             }
-            catch (FabFailure)
+            catch (FabOAuthFailure)
             {
                 try { await ReplyAsync(stream, "400 Bad Request", "Authorization failed. Return to Dream Unreal Manager.", socketTimeout.Token).ConfigureAwait(false); }
                 catch (Exception ex) when (ex is IOException or OperationCanceledException) { }
@@ -149,31 +170,79 @@ internal sealed class FabOAuth(FabEndpoints endpoints, HttpClient client)
     private static (string Token, DateTimeOffset Expires) ReadToken(JsonElement json, FabOAuthSettings settings)
     {
         if (json.ValueKind != JsonValueKind.Object)
-            throw FabConnection.InvalidJson(oauth: true);
+            throw InvalidTokenResponse();
         var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var field in json.EnumerateObject())
             if (!fields.TryAdd(field.Name, field.Value))
-                throw FabConnection.InvalidJson(oauth: true);
+                throw InvalidTokenResponse();
         var token = fields.GetValueOrDefault("access_token");
         var type = fields.GetValueOrDefault("token_type");
         var expires = fields.GetValueOrDefault("expires_in");
         try
         {
-            if (token.ValueKind != JsonValueKind.String || token.GetString() is not string value || !FabConnection.ValidBearer(value)
+            if (token.ValueKind != JsonValueKind.String || token.GetString() is not string value || !ValidBearer(value)
                 || type.ValueKind != JsonValueKind.String || !string.Equals(type.GetString(), "Bearer", StringComparison.OrdinalIgnoreCase)
                 || expires.ValueKind != JsonValueKind.Number || !expires.TryGetInt32(out var seconds) || seconds is <= 0 or > 2592000)
-                throw FabConnection.InvalidJson(oauth: true);
+                throw InvalidTokenResponse();
             if (fields.TryGetValue("scope", out var scope) && (scope.ValueKind != JsonValueKind.String
                 || !(settings with { Scope = scope.GetString() ?? "" }).IsValid
                 || settings.Scope.Split(' ').Except(scope.GetString()!.Split(' '), StringComparer.Ordinal).Any()))
-                throw new FabFailure("OAuth 授权未包含设置要求的 scope。");
+                throw new FabOAuthFailure("OAuth 授权未包含设置要求的 scope。");
             return (value, DateTimeOffset.UtcNow.AddSeconds(seconds));
         }
         catch (InvalidOperationException)
         {
-            throw FabConnection.InvalidJson(oauth: true);
+            throw InvalidTokenResponse();
         }
     }
+
+    private static bool ValidBearer(string token) => token.Length is > 0 and <= 4096
+        && Regex.IsMatch(token, "\\A[A-Za-z0-9._~+/-]+=*\\z");
+
+    private async Task<JsonDocument> ReadTokenResponseAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        const int maxBytes = 16 * 1024;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            if (response.StatusCode != HttpStatusCode.OK)
+                throw new FabOAuthFailure("OAuth 服务拒绝了令牌交换。请检查应用注册和 scope。");
+
+            if (response.Content.Headers.ContentType?.MediaType is not string type
+                || !type.Equals("application/json", StringComparison.OrdinalIgnoreCase)
+                || (response.Content.Headers.ContentType.CharSet?.Trim('"') is string charset
+                    && !charset.Equals("utf-8", StringComparison.OrdinalIgnoreCase))
+                || response.Content.Headers.ContentLength > maxBytes || !IsWholeIdentityResponse(response))
+                throw InvalidTokenResponse();
+
+            await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            var bytes = new byte[maxBytes + 1];
+            var length = await stream.ReadAtLeastAsync(bytes, bytes.Length, false, timeout.Token).ConfigureAwait(false);
+            if (length == bytes.Length)
+                throw InvalidTokenResponse();
+            return JsonDocument.Parse(bytes.AsMemory(0, length), new JsonDocumentOptions { MaxDepth = 8 });
+        }
+        catch (JsonException)
+        {
+            throw InvalidTokenResponse();
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new FabOAuthFailure("令牌请求超时。");
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException)
+        {
+            throw new FabOAuthFailure("无法连接 OAuth 令牌端点。请检查 TLS 证书和网络。");
+        }
+    }
+
+    private static bool IsWholeIdentityResponse(HttpResponseMessage response) => response.Content.Headers.ContentRange is null
+        && response.Content.Headers.ContentEncoding.All(encoding => encoding.Equals("identity", StringComparison.OrdinalIgnoreCase));
+
+    private static FabOAuthFailure InvalidTokenResponse() => new("OAuth 令牌响应不符合约定。");
 
     private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

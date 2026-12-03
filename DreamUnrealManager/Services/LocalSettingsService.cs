@@ -1,4 +1,4 @@
-﻿using DreamUnrealManager.Contracts.Services;
+using DreamUnrealManager.Contracts.Services;
 using DreamUnrealManager.Core.Contracts.Services;
 using DreamUnrealManager.Core.Helpers;
 using DreamUnrealManager.Helpers;
@@ -31,7 +31,7 @@ public class LocalSettingsService : ILocalSettingsService
         _fileService = fileService;
         _options = options.Value;
 
-        _applicationDataFolder = Path.Combine(RuntimeHelper.LocalApplicationData, _options.ApplicationDataFolder ?? _defaultApplicationDataFolder);
+        _applicationDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), _options.ApplicationDataFolder ?? _defaultApplicationDataFolder);
         _localsettingsFile = _options.LocalSettingsFile ?? _defaultLocalSettingsFile;
 
         _settings = new Dictionary<string, object>();

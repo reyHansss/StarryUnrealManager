@@ -36,7 +36,7 @@ namespace DreamUnrealManager.Services
         };
 
         public static string ConfigDirectory => Path.Combine(
-            RuntimeHelper.LocalApplicationData,
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "DreamUnrealManager");
 
         public static string SuggestFileName() =>

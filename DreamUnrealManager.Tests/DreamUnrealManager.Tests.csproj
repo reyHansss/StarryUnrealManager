@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <!-- 必须与主工程一致：被测类型分布在 WinUI 工程里，TFM 不匹配就引用不了 -->
@@ -22,7 +22,6 @@
     <ItemGroup>
         <ProjectReference Include="..\DreamUnrealManager\DreamUnrealManager.csproj"/>
         <ProjectReference Include="..\DreamUnrealManager.Core\DreamUnrealManager.Core.csproj"/>
-        <ProjectReference Include="..\tools\FabManifestFixture\FabManifestFixture.csproj"/>
     </ItemGroup>
 
     <ItemGroup>

@@ -4,111 +4,57 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:helpers="using:DreamUnrealManager.Helpers"
-    xmlns:viewModels="using:DreamUnrealManager.ViewModels"
-    helpers:PageHeader.Subtitle="下载已购资产和领取限免">
+    helpers:PageHeader.Subtitle="浏览 Fab 资产库和领取限免">
 
     <Pivot SelectionChanged="Tab_Changed">
         <PivotItem Header="下载">
-            <Grid Margin="24,8,24,16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
-                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="授权资产库" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock x:Name="ServiceLabel" Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind ServiceLabel.Text, Mode=OneWay}" />
-                    </StackPanel>
-                    <TextBlock Grid.Column="1" x:Name="AccountLabel" VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <Grid Grid.Column="2">
-                        <Button x:Name="LoginButton" Content="浏览器登录" Click="Login_Click" VerticalAlignment="Center" />
-                        <Button x:Name="LogoutButton" Content="退出登录" Click="Logout_Click" VerticalAlignment="Center" Visibility="Collapsed" />
-                    </Grid>
-                    <Button Grid.Column="3" x:Name="RefreshButton" Click="Refresh_Click" VerticalAlignment="Center"
-                            AutomationProperties.Name="刷新资产库" ToolTipService.ToolTip="刷新资产库">
-                        <SymbolIcon Symbol="Refresh" />
-                    </Button>
-                    <TextBlock Grid.Row="1" Grid.ColumnSpan="3" x:Name="LibraryStatus"
-                               Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
-                    <Button Grid.Row="1" Grid.Column="3" x:Name="CancelLoginButton" Content="取消" Click="Cancel_Click" Visibility="Collapsed" />
-                </Grid>
-
-                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <AutoSuggestBox x:Name="AssetSearch" PlaceholderText="搜索资产名称或 ID" QueryIcon="Find"
-                                    AutomationProperties.Name="搜索资产" TextChanged="Search_Changed" />
-                    <TextBlock Grid.Column="1" x:Name="ResultCount" VerticalAlignment="Center"
-                               Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </Grid>
-
-                <Grid Grid.Row="2">
-                    <ScrollViewer x:Name="LibraryScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsRepeater x:Name="AssetRepeater" Margin="0,0,8,0">
-                            <ItemsRepeater.Layout>
-                                <controls:StaggeredLayout DesiredColumnWidth="300" ColumnSpacing="12" RowSpacing="12" ItemsStretch="Fill" />
-                            </ItemsRepeater.Layout>
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate x:DataType="viewModels:FabLibraryCard">
-                                    <Border Style="{StaticResource CardStyle}" Padding="0" VerticalAlignment="Top">
-                                        <StackPanel>
-                                            <ToggleButton Click="Asset_Click" IsChecked="{x:Bind IsExpanded, Mode=OneWay}"
-                                                          IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                                                          AutomationProperties.Name="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind Name}"
-                                                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                                          Background="Transparent" BorderThickness="0" CornerRadius="8" Padding="12">
-                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                                    <Border Width="48" Height="48" CornerRadius="6"
-                                                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
-                                                        <FontIcon Glyph="&#xE7C3;" FontSize="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                    </Border>
-                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                                                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                                   TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{x:Bind Id}" Style="{StaticResource CaptionTextBlockStyle}"
-                                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Id}" />
-                                                    </StackPanel>
-                                                    <FontIcon Grid.Column="2" Glyph="&#xE70D;" FontSize="12"
-                                                              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                </Grid>
-                                            </ToggleButton>
-                                            <StackPanel Padding="12,4,12,12" Spacing="8" Visibility="{x:Bind IsExpanded, Mode=OneWay}">
-                                                <ComboBox Header="UE 版本" PlaceholderText="请选择 UE 版本" MinWidth="0" HorizontalAlignment="Stretch"
-                                                          ItemsSource="{x:Bind Versions, Mode=OneWay}"
-                                                          SelectedItem="{x:Bind SelectedVersion, Mode=TwoWay}"
-                                                          IsEnabled="{x:Bind CanSelectVersion, Mode=OneWay}" />
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <Button Content="下载 TAR" Click="Download_Click" Style="{StaticResource AccentButtonStyle}"
-                                                            IsEnabled="{x:Bind CanDownload, Mode=OneWay}" />
-                                                    <Button Content="取消" Click="Cancel_Click" Visibility="{x:Bind CanCancel, Mode=OneWay}" />
-                                                </StackPanel>
-                                                <ProgressBar Visibility="{x:Bind IsDownloading, Mode=OneWay}" AutomationProperties.Name="下载进度"
-                                                             IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}" Value="{x:Bind ProgressValue, Mode=OneWay}" />
-                                                <TextBlock Text="{x:Bind Status, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                                                           Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                            </StackPanel>
-                                        </StackPanel>
+            <Grid Margin="24,8,24,16" RowDefinitions="*,Auto" RowSpacing="12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="12" Padding="0,0,8,0">
+                        <TextBlock Text="Fab 资产库" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <controls:StaggeredPanel DesiredColumnWidth="340" ColumnSpacing="12" RowSpacing="12">
+                            <Border Style="{StaticResource CardStyle}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <Border Width="48" Height="48" CornerRadius="6" VerticalAlignment="Top"
+                                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+                                        <FontIcon Glyph="&#xE7C3;" FontSize="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </Border>
-                                </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
-                    </ScrollViewer>
-                    <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-                        <FontIcon x:Name="EmptyIcon" Glyph="&#xE7C3;" FontSize="48" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <ProgressRing x:Name="LibraryLoading" Width="32" Height="32" Visibility="Collapsed" />
-                        <TextBlock x:Name="EmptyMessage" TextAlignment="Center" TextWrapping="Wrap"
-                                   Style="{StaticResource SubtitleTextBlockStyle}" />
+                                    <StackPanel Grid.Column="1" Spacing="8">
+                                        <TextBlock Text="已购资产" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="应用内读取已购资产和下载 UE 包需要 Epic 授予本应用的接口和客户端凭据，目前尚未接入。"
+                                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <Button Content="打开 Fab 资产库" Click="OpenLibrary_Click" Style="{StaticResource AccentButtonStyle}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <Border Width="48" Height="48" CornerRadius="6" VerticalAlignment="Top"
+                                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+                                        <FontIcon Glyph="&#xE896;" FontSize="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="8">
+                                        <TextBlock Text="Unreal Engine 资产" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="在 Epic Games Launcher 的 Fab 资产库或 Unreal Editor 的 Fab 面板下载 UE 格式。"
+                                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </controls:StaggeredPanel>
+                        <InfoBar x:Name="LibraryError" IsOpen="False" Severity="Error" Message="无法打开 Fab 资产库。" />
                     </StackPanel>
-                </Grid>
-
-                <Border Grid.Row="3" Style="{StaticResource CardStyle}" Padding="12,8">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                        <TextBlock x:Uid="Fab_DownloadFolder" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" x:Name="FolderLabel" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind FolderLabel.Text, Mode=OneWay}" />
-                        <Button Grid.Column="2" x:Name="FolderOpenButton" x:Uid="Fab_OpenFolder" Click="OpenFolder_Click" />
-                    </Grid>
-                </Border>
+                </ScrollViewer>
+                <StackPanel Grid.Row="1" Spacing="6">
+                    <InfoBar x:Name="FolderError" IsOpen="False" Severity="Error" Message="无法打开下载目录。" />
+                    <Border Style="{StaticResource CardStyle}" Padding="12,8">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock x:Uid="Fab_DownloadFolder" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" x:Name="FolderLabel" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind FolderLabel.Text, Mode=OneWay}" />
+                            <Button Grid.Column="2" x:Name="FolderOpenButton" x:Uid="Fab_OpenFolder" Click="OpenFolder_Click" IsEnabled="False" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
             </Grid>
         </PivotItem>
         <PivotItem x:Name="WebTab" Header="Fab 网页">

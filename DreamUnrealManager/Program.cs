@@ -1,7 +1,6 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 using System.Threading;
-using DreamUnrealManager.Helpers;
 using DreamUnrealManager.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -49,8 +48,7 @@ public static class Program
         try
         {
             var activationArgs = AppInstance.GetCurrent().GetActivatedEventArgs();
-            var key = string.IsNullOrEmpty(RuntimeHelper.FabFixtureProfile) ? InstanceKey : InstanceKey + ".FabFixture";
-            var keyInstance = AppInstance.FindOrRegisterForKey(key);
+            var keyInstance = AppInstance.FindOrRegisterForKey(InstanceKey);
 
             if (keyInstance.IsCurrent)
             {
