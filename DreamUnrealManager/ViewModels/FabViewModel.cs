@@ -34,6 +34,21 @@ internal sealed partial class FabLibraryCard(FabAsset asset) : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanDownload))]
     private bool _hasFolder;
 
+    [ObservableProperty]
+    private string _status = "";
+
+    [ObservableProperty]
+    private bool _canCancel;
+
+    [ObservableProperty]
+    private bool _isDownloading;
+
+    [ObservableProperty]
+    private bool _isIndeterminate;
+
+    [ObservableProperty]
+    private double _progressValue;
+
     public bool CanSelectVersion => IsEnabled && Versions.Length > 0;
     public bool CanDownload => IsEnabled && HasFolder && SelectedVersion is not null && Versions.Contains(SelectedVersion);
 

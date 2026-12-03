@@ -10,7 +10,7 @@
     <Pivot SelectionChanged="Tab_Changed">
         <PivotItem Header="下载">
             <Grid Margin="24,8,24,16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
                     <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Text="授权资产库" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock x:Name="ServiceLabel" Style="{StaticResource CaptionTextBlockStyle}"
@@ -27,6 +27,10 @@
                             AutomationProperties.Name="刷新资产库" ToolTipService.ToolTip="刷新资产库">
                         <SymbolIcon Symbol="Refresh" />
                     </Button>
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="3" x:Name="LibraryStatus"
+                               Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    <Button Grid.Row="1" Grid.Column="3" x:Name="CancelLoginButton" Content="取消" Click="Cancel_Click" Visibility="Collapsed" />
                 </Grid>
 
                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -73,8 +77,15 @@
                                                           ItemsSource="{x:Bind Versions, Mode=OneWay}"
                                                           SelectedItem="{x:Bind SelectedVersion, Mode=TwoWay}"
                                                           IsEnabled="{x:Bind CanSelectVersion, Mode=OneWay}" />
-                                                <Button Content="下载 TAR" Click="Download_Click" Style="{StaticResource AccentButtonStyle}"
-                                                        IsEnabled="{x:Bind CanDownload, Mode=OneWay}" />
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Button Content="下载 TAR" Click="Download_Click" Style="{StaticResource AccentButtonStyle}"
+                                                            IsEnabled="{x:Bind CanDownload, Mode=OneWay}" />
+                                                    <Button Content="取消" Click="Cancel_Click" Visibility="{x:Bind CanCancel, Mode=OneWay}" />
+                                                </StackPanel>
+                                                <ProgressBar Visibility="{x:Bind IsDownloading, Mode=OneWay}" AutomationProperties.Name="下载进度"
+                                                             IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}" Value="{x:Bind ProgressValue, Mode=OneWay}" />
+                                                <TextBlock Text="{x:Bind Status, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                                           Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
@@ -90,24 +101,13 @@
                     </StackPanel>
                 </Grid>
 
-                <Border Grid.Row="3" Style="{StaticResource CardStyle}" Padding="12">
-                    <StackPanel Spacing="8">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                            <TextBlock x:Uid="Fab_DownloadFolder" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" x:Name="FolderLabel" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind FolderLabel.Text, Mode=OneWay}" />
-                            <Button Grid.Column="2" x:Name="FolderButton" x:Uid="Fab_OpenSettings" Click="OpenSettings_Click" />
-                        </Grid>
-                        <ProgressBar x:Name="DownloadProgress" AutomationProperties.Name="下载进度" Visibility="Collapsed" />
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                            <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" MaxLines="3"
-                                       TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       ToolTipService.ToolTip="{x:Bind Status.Text, Mode=OneWay}" />
-                            <Button Grid.Column="1" x:Name="CancelButton" Content="取消" Click="Cancel_Click" Visibility="Collapsed" />
-                            <Button Grid.Column="2" x:Name="OpenButton" Content="打开所在文件夹" Click="Open_Click" Visibility="Collapsed" />
-                        </Grid>
-                    </StackPanel>
+                <Border Grid.Row="3" Style="{StaticResource CardStyle}" Padding="12,8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <TextBlock x:Uid="Fab_DownloadFolder" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" x:Name="FolderLabel" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind FolderLabel.Text, Mode=OneWay}" />
+                        <Button Grid.Column="2" x:Name="FolderOpenButton" x:Uid="Fab_OpenFolder" Click="OpenFolder_Click" />
+                    </Grid>
                 </Border>
             </Grid>
         </PivotItem>

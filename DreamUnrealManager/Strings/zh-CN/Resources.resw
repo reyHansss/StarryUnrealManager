@@ -115,8 +115,8 @@
   <data name="Fab_DownloadFolder.Text" xml:space="preserve">
     <value>下载目录</value>
   </data>
-  <data name="Fab_OpenSettings.Content" xml:space="preserve">
-    <value>打开设置</value>
+  <data name="Fab_OpenFolder.Content" xml:space="preserve">
+    <value>打开文件夹</value>
   </data>
   <data name="Fab_FolderNotSet" xml:space="preserve">
     <value>请在设置中选择 Fab 下载目录。</value>

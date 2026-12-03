@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using DreamUnrealManager.Contracts.Services;
 using DreamUnrealManager.Helpers;
 using DreamUnrealManager.Models;
 using DreamUnrealManager.Services;
@@ -20,7 +19,8 @@ public sealed partial class FabPage : Page
     private int _visibleCount;
     private CancellationTokenSource? _operation;
     private string? _folder;
-    private string? _output;
+    private bool _folderExists;
+    private FabLibraryCard? _operationCard;
     private bool _signedOut;
 
     public FabPage()
@@ -38,10 +38,10 @@ public sealed partial class FabPage : Page
                 if (FabConnection.Session.AccessToken is null)
                 {
                     ClearLibrary();
-                    Status.Text = _endpoints is null ? "下载服务不可用。" : "请登录下载服务。";
+                    LibraryStatus.Text = _endpoints is null ? "下载服务不可用。" : "请登录下载服务。";
                 }
                 else if (_library is null)
-                    Status.Text = "已登录，可刷新授权资产库。";
+                    LibraryStatus.Text = "已登录，可刷新授权资产库。";
             }
             UpdateControls();
         };
@@ -91,7 +91,7 @@ public sealed partial class FabPage : Page
         FabConnection.Session.SignOut();
         _operation?.Cancel();
         ClearLibrary();
-        Status.Text = _operation is null ? "已退出本应用的下载会话。" : "正在停止任务并退出本应用的下载会话…";
+        LibraryStatus.Text = _operation is null ? "已退出本应用的下载会话。" : "正在停止任务并退出本应用的下载会话…";
         UpdateControls();
     }
 
@@ -100,13 +100,13 @@ public sealed partial class FabPage : Page
     private async Task LoadLibraryAsync(CancellationToken token)
     {
         ClearLibrary();
-        Status.Text = "正在读取授权资产库…";
+        LibraryStatus.Text = "正在读取授权资产库…";
         _download ??= new FabDownloadService(_endpoints!.Manifest, FabConnection.Client);
         var assets = await _download.GetLibraryAsync(RequireAccess(), token);
         token.ThrowIfCancellationRequested();
         _library = assets.Select(asset => new FabLibraryCard(asset)).ToArray();
         ApplyAssetSearch();
-        Status.Text = assets.Length == 0 ? "当前账号的授权资产库为空。" : "选择资产后查看可下载的 UE 版本。";
+        LibraryStatus.Text = assets.Length == 0 ? "当前账号的授权资产库为空。" : "选择资产后查看可下载的 UE 版本。";
     }
 
     private void Search_Changed(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e) => ApplyAssetSearch();
@@ -150,18 +150,18 @@ public sealed partial class FabPage : Page
             token.ThrowIfCancellationRequested();
             card.Versions = versions;
             card.SelectedVersion = versions.Length == 1 ? versions[0] : null;
-            Status.Text = versions.Length == 0 ? "这个资产没有可下载的 UE 版本。" : "请选择 UE 版本。";
-        });
+            card.Status = versions.Length == 0 ? "这个资产没有可下载的 UE 版本。"
+                : _folderExists ? "请选择 UE 版本。" : "请在设置中选择 Fab 下载目录。";
+        }, card);
     }
-
-    private void OpenSettings_Click(object sender, RoutedEventArgs e) =>
-        App.GetService<INavigationService>().NavigateTo(typeof(SettingsViewModel).FullName!);
 
     private void ReadDownloadFolder()
     {
         var folder = SettingsService.Get<string?>(SettingsService.FabDownloadDirectoryKey);
         _folder = string.IsNullOrWhiteSpace(folder) ? null : folder;
-        FolderLabel.Text = _folder ?? "Fab_FolderNotSet".GetLocalized();
+        _folderExists = Directory.Exists(_folder);
+        FolderLabel.Text = _folder is null ? "Fab_FolderNotSet".GetLocalized()
+            : _folderExists ? _folder : $"{_folder}（目录不存在）";
     }
 
     private async void Download_Click(object sender, RoutedEventArgs e)
@@ -172,63 +172,71 @@ public sealed partial class FabPage : Page
             || sender is not FrameworkElement { DataContext: FabLibraryCard card } || !ReferenceEquals(_selectedCard, card)
             || !card.CanDownload || card.SelectedVersion is not string version)
             return;
-        _output = null;
-        DownloadProgress.Visibility = Visibility.Visible;
-        DownloadProgress.Value = 0;
-        DownloadProgress.IsIndeterminate = true;
+        card.ProgressValue = 0;
+        card.IsIndeterminate = card.IsDownloading = true;
         await RunAsync("正在读取版本清单…", async token =>
         {
             var progress = new Progress<FabProgress>(update =>
             {
-                if (_operation?.Token != token || token.IsCancellationRequested || _output is not null)
+                if (_operation?.Token != token || token.IsCancellationRequested || !card.IsDownloading)
                     return;
-                DownloadProgress.IsIndeterminate = update.Saving;
-                DownloadProgress.Value = update.Total == 0 ? 0 : 100.0 * update.Received / update.Total;
-                Status.Text = update.Saving ? "文件校验通过，正在保存 TAR…"
+                card.IsIndeterminate = update.Saving;
+                card.ProgressValue = update.Total == 0 ? 0 : 100.0 * update.Received / update.Total;
+                card.Status = update.Saving ? "文件校验通过，正在保存 TAR…"
                     : $"正在下载并校验 {ByteSizeFormatter.Format(update.Received)} / {ByteSizeFormatter.Format(update.Total)}";
             });
             var access = RequireAccess();
             var output = await Task.Run(() => download.DownloadAsync(card.Id, version, access, folder, progress, token), token);
-            _output = output.Path;
-            DownloadProgress.Value = 100;
-            Status.Text = (output.CleanupSucceeded ? "已保存 " : "已保存，暂存目录清理失败。输出 ") + output.Path;
-        });
+            card.IsDownloading = false;
+            card.Status = (output.CleanupSucceeded ? "已保存 " : "已保存，暂存目录清理失败。输出 ") + Path.GetFileName(output.Path);
+        }, card);
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
         _operation?.Cancel();
-        Status.Text = "正在取消…";
+        SetStatus("正在取消…", _operationCard);
         UpdateControls();
     }
 
-    private async void Open_Click(object sender, RoutedEventArgs e)
+    private async void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
-        if (_output is not { } output)
+        ReadDownloadFolder();
+        UpdateControls();
+        if (!_folderExists || _folder is not { } path)
             return;
         try
         {
-            var folder = await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(output)!);
+            var folder = await StorageFolder.GetFolderFromPathAsync(path);
             if (await Windows.System.Launcher.LaunchFolderAsync(folder))
                 return;
         }
         catch { }
-        Status.Text = "无法打开目录。已保存 " + output;
+        SetStatus("无法打开下载目录。", _selectedCard);
     }
 
-    private async Task RunAsync(string status, Func<CancellationToken, Task> action)
+    private void SetStatus(string status, FabLibraryCard? card)
+    {
+        if (card is null)
+            LibraryStatus.Text = status;
+        else
+            card.Status = status;
+    }
+
+    private async Task RunAsync(string status, Func<CancellationToken, Task> action, FabLibraryCard? card = null)
     {
         if (_operation is not null)
             return;
         using var operation = new CancellationTokenSource();
         _operation = operation;
+        _operationCard = card;
         _signedOut = false;
-        Status.Text = status;
+        SetStatus(status, card);
         UpdateControls();
         try { await action(operation.Token); }
         catch (OperationCanceledException) when (operation.IsCancellationRequested)
         {
-            Status.Text = _signedOut ? "任务已取消，已退出本应用的下载会话。" : "任务已取消。";
+            SetStatus(_signedOut ? "任务已取消，已退出本应用的下载会话。" : "任务已取消。", _signedOut ? null : card);
         }
         catch (FabFailure failure)
         {
@@ -237,21 +245,18 @@ public sealed partial class FabPage : Page
                 FabConnection.Session.SignOut();
                 ClearLibrary();
             }
-            Status.Text = failure.Message;
+            SetStatus(failure.Message, failure.Expired ? null : card);
         }
         catch
         {
-            Status.Text = "操作失败。请检查设置、网络或保存目录后重试。";
+            SetStatus("操作失败。请检查设置、网络或保存目录后重试。", card);
         }
         finally
         {
             _operation = null;
-            DownloadProgress.IsIndeterminate = false;
-            if (_output is null)
-            {
-                DownloadProgress.Value = 0;
-                DownloadProgress.Visibility = Visibility.Collapsed;
-            }
+            _operationCard = null;
+            if (card is not null)
+                card.IsDownloading = false;
             UpdateControls();
         }
     }
@@ -267,13 +272,13 @@ public sealed partial class FabPage : Page
 
     private void UpdateControls()
     {
-        if (OpenButton is null)
+        if (FolderOpenButton is null)
             return;
         var idle = _operation is null;
         var signedIn = FabConnection.Session.AccessToken is not null;
         if (!signedIn && _library is not null)
         {
-            Status.Text = "下载会话已过期，请重新登录。";
+            LibraryStatus.Text = "下载会话已过期，请重新登录。";
             ClearLibrary();
             return;
         }
@@ -288,7 +293,8 @@ public sealed partial class FabPage : Page
         foreach (var card in _library ?? [])
         {
             card.IsEnabled = ready;
-            card.HasFolder = _folder is not null;
+            card.HasFolder = _folderExists;
+            card.CanCancel = ReferenceEquals(card, _operationCard) && _operation is { IsCancellationRequested: false };
         }
 
         var loading = !idle && _library is null && !_signedOut && _operation is { IsCancellationRequested: false };
@@ -302,10 +308,8 @@ public sealed partial class FabPage : Page
             : _library is null ? "请刷新授权资产库"
             : _library.Length == 0 ? "授权资产库为空" : "没有匹配的资产";
 
-        FolderButton.IsEnabled = idle;
-        CancelButton.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
-        CancelButton.IsEnabled = _operation is { IsCancellationRequested: false };
-        OpenButton.Visibility = idle && _output is not null ? Visibility.Visible : Visibility.Collapsed;
-        OpenButton.IsEnabled = idle && _output is not null;
+        FolderOpenButton.IsEnabled = _folderExists;
+        CancelLoginButton.Visibility = _operationCard is null && _operation is { IsCancellationRequested: false }
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 }
