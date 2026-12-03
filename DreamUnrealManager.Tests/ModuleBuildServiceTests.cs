@@ -47,10 +47,50 @@ public sealed class ModuleBuildServiceTests : IDisposable
         File.WriteAllText(Path.Combine(external, "External.Build.cs"), "");
         File.WriteAllText(Path.Combine(external, "ExternalEditor.Target.cs"), "");
 
-        var catalog = ModuleBuildService.Scan(engine);
+        var catalog = ModuleBuildService.LoadCatalog(engine, Path.Combine(_root, "Cache"));
 
         Assert.Equal(new[] { "Bundled", "Core" }, catalog.Modules.Select(module => module.Name));
         Assert.Equal("UnrealEditor", Assert.Single(catalog.Targets));
+    }
+
+    [Fact]
+    public void CachesEachEngineDirectoryAndOnlyRefreshesTheRequestedEngine()
+    {
+        var first = CreateEngine("First Engine", "8.0.0", "8.0.300", "win-x64");
+        var second = CreateEngine("Second Engine", "8.0.0", "8.0.300", "win-x64");
+        var cache = Path.Combine(_root, "Cache");
+        File.WriteAllText(Path.Combine(first, "Engine", "Source", "First.Build.cs"), "");
+        File.WriteAllText(Path.Combine(first, "Engine", "Source", "UnrealEditor.Target.cs"), "");
+        File.WriteAllText(Path.Combine(second, "Engine", "Source", "Second.Build.cs"), "");
+
+        Assert.Equal("First", Assert.Single(ModuleBuildService.LoadCatalog(first, cache).Modules).Name);
+        Assert.Equal("Second", Assert.Single(ModuleBuildService.LoadCatalog(second, cache).Modules).Name);
+        File.WriteAllText(Path.Combine(first, "Engine", "Source", "Added.Build.cs"), "");
+        File.WriteAllText(Path.Combine(second, "Engine", "Source", "OtherAdded.Build.cs"), "");
+
+        var cached = ModuleBuildService.LoadCatalog(Path.Combine(first, ".") + Path.DirectorySeparatorChar, cache);
+        Assert.Equal("First", Assert.Single(cached.Modules).Name);
+        Assert.Equal("UnrealEditor", Assert.Single(cached.Targets));
+        var refreshed = ModuleBuildService.LoadCatalog(first, cache, refresh: true);
+        Assert.Equal(new[] { "Added", "First" }, refreshed.Modules.Select(module => module.Name));
+        Assert.Equal(2, ModuleBuildService.LoadCatalog(first, cache).Modules.Count);
+        Assert.Equal("Second", Assert.Single(ModuleBuildService.LoadCatalog(second, cache).Modules).Name);
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("{\"Modules\":[null],\"Targets\":[]}")]
+    public void RescansAndRepairsInvalidCache(string invalidJson)
+    {
+        var engine = CreateEngine("Engine", "8.0.0", "8.0.300", "win-x64");
+        var cache = Path.Combine(_root, "Cache");
+        ModuleBuildService.LoadCatalog(engine, cache);
+        var cacheFile = Assert.Single(Directory.GetFiles(cache));
+        File.WriteAllText(cacheFile, invalidJson);
+        File.WriteAllText(Path.Combine(engine, "Engine", "Source", "Restored.Build.cs"), "");
+
+        Assert.Equal("Restored", Assert.Single(ModuleBuildService.LoadCatalog(engine, cache).Modules).Name);
+        Assert.Equal("Restored", Assert.Single(ModuleBuildService.LoadCatalog(engine, cache).Modules).Name);
     }
 
     private static System.Diagnostics.ProcessStartInfo Command(string root, params string[] modules) =>

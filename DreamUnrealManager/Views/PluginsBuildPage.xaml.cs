@@ -295,6 +295,10 @@ namespace DreamUnrealManager.Views
                         EngineVersionComboBox.SelectedIndex = 0;
                     }
                 }
+                else if (IsModuleBuild)
+                {
+                    _ = LoadModuleCatalogAsync();
+                }
 
                 LoadBatchEnginesList(previousBatchEnginePaths);
 

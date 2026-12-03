@@ -19,6 +19,9 @@ namespace DreamUnrealManager.Views
 {
     public sealed partial class LauncherPage : Page
     {
+        private const string ProjectLayoutKey = "Launcher.ProjectLayout";
+        private bool _layoutInitialized;
+
         // 数据
         // private List<ProjectInfo> _allProjects = new();
         private readonly ObservableCollection<ProjectInfo> _filteredProjects = new();
@@ -83,6 +86,14 @@ namespace DreamUnrealManager.Views
         {
             try
             {
+                if (!_layoutInitialized)
+                {
+                    LayoutSegmented.ApplyTemplate();
+                    var layout = SettingsService.Get(ProjectLayoutKey, 0);
+                    LayoutSegmented.SelectedIndex = layout >= 0 && layout < LayoutSegmented.Items.Count ? layout : 0;
+                    _layoutInitialized = true;
+                }
+
                 SetStatus("正在加载项目...");
                 LoadEngineFilters();
                 ApplyFilters();
@@ -615,6 +626,7 @@ namespace DreamUnrealManager.Views
             if (ProjectsListView == null || LayoutSegmented == null) return;
 
             var index = LayoutSegmented.SelectedIndex;
+            if (index < 0) return;
 
             // 三种模式统一填满宽度、从顶部开始排列（此前网格/紧凑被设为居中，导致两侧留白填不满屏幕）。
             ProjectsListView.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -634,6 +646,15 @@ namespace DreamUnrealManager.Views
                     ProjectsListView.ItemsPanel = (ItemsPanelTemplate)Resources["CompactItemsPanel"];
                     ProjectsListView.ItemTemplate = (DataTemplate)Resources["CompactProjectTemplate"];
                     break;
+            }
+
+            if (_layoutInitialized && SettingsService.Get(ProjectLayoutKey, 0) != index)
+            {
+                try { SettingsService.Set(ProjectLayoutKey, index); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    AppLogService.Warn($"保存项目排列方式失败：{ex.Message}", "Launcher");
+                }
             }
 
             // 切换布局后，等面板重建再按新模式均分列宽。

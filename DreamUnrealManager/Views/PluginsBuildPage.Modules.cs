@@ -11,7 +11,9 @@ public sealed partial class PluginsBuildPage
 {
     private ModuleCatalog? _moduleCatalog;
     private string? _moduleBuildCommand;
-    private string? _scannedModuleEngine;
+    private string? _moduleCatalogEngine;
+    private int _moduleLoadRevision;
+    private readonly SemaphoreSlim _moduleLoadGate = new(1);
 
     private bool IsModuleBuild => BuildKind.SelectedIndex == 1;
 
@@ -26,6 +28,8 @@ public sealed partial class PluginsBuildPage
         ModuleBuildPanel.Visibility = ModuleBuildConfiguration.Visibility = IsModuleBuild ? Visibility.Visible : Visibility.Collapsed;
         CommandPreviewPanel.Visibility = Visibility.Collapsed;
         BuildModeRadio_Checked(sender, e);
+        if (IsModuleBuild)
+            _ = LoadModuleCatalogAsync();
     }
 
     private void ModuleInput_Changed(object sender, RoutedEventArgs e)
@@ -34,35 +38,49 @@ public sealed partial class PluginsBuildPage
             return;
 
         CommandPreviewPanel.Visibility = Visibility.Collapsed;
-        if (_moduleCatalog is null || string.Equals(_scannedModuleEngine, GetSelectedEngine()?.EnginePath, StringComparison.OrdinalIgnoreCase))
-            return;
-
-        SetModuleCatalog(null);
-        ModuleList.ItemsSource = null;
-        ModuleTarget.ItemsSource = null;
-        ModuleTarget.Text = "";
-        SetModuleStatus("目标引擎已更改，请重新载入模块。");
+        if (IsModuleBuild)
+            _ = LoadModuleCatalogAsync();
     }
 
-    private async void ScanModules_Click(object sender, RoutedEventArgs e)
+    private async void ScanModules_Click(object sender, RoutedEventArgs e) =>
+        await LoadModuleCatalogAsync(refresh: true);
+
+    private async Task LoadModuleCatalogAsync(bool refresh = false)
     {
         var enginePath = GetSelectedEngine()?.EnginePath;
+        var sameEngine = string.Equals(_moduleCatalogEngine, enginePath, StringComparison.OrdinalIgnoreCase);
+        if (!refresh && sameEngine && enginePath is not null)
+            return;
+
+        if (!sameEngine)
+        {
+            SetModuleCatalog(null);
+            ModuleList.ItemsSource = null;
+            ModuleTarget.ItemsSource = null;
+            ModuleTarget.Text = "";
+        }
+
+        var revision = ++_moduleLoadRevision;
+        _moduleCatalogEngine = enginePath;
         if (string.IsNullOrWhiteSpace(enginePath))
         {
+            SetModuleScanning(false);
             SetModuleStatus("请先选择目标引擎。");
             return;
         }
 
         SetModuleScanning(true);
         SetModuleStatus("正在读取模块和 Target…");
+        await _moduleLoadGate.WaitAsync();
         try
         {
-            var catalog = await Task.Run(() => ModuleBuildService.Scan(enginePath));
-            if (!string.Equals(enginePath, GetSelectedEngine()?.EnginePath, StringComparison.OrdinalIgnoreCase))
-            {
-                SetModuleStatus("目标引擎已更改，请重新载入模块。");
+            if (revision != _moduleLoadRevision)
                 return;
-            }
+
+            var cacheDirectory = Path.Combine(ConfigBackupService.ConfigDirectory, "ModuleCatalogCache");
+            var catalog = await Task.Run(() => ModuleBuildService.LoadCatalog(enginePath, cacheDirectory, refresh));
+            if (revision != _moduleLoadRevision)
+                return;
 
             var selectedPaths = (_moduleCatalog?.Modules ?? []).Where(module => module.IsSelected)
                 .Select(module => module.RulesPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -79,17 +97,24 @@ public sealed partial class PluginsBuildPage
                 ModuleTarget.Text = preferredTarget;
 
             SetModuleCatalog(catalog);
-            _scannedModuleEngine = enginePath;
             UpdateModuleFilter();
-            CommandPreviewPanel.Visibility = Visibility.Collapsed;
+            if (IsModuleBuild)
+                CommandPreviewPanel.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex)
         {
-            SetModuleStatus($"载入模块失败：{ex.Message}");
+            if (revision == _moduleLoadRevision)
+            {
+                if (_moduleCatalog is null)
+                    _moduleCatalogEngine = null;
+                SetModuleStatus($"载入模块失败：{ex.Message}");
+            }
         }
         finally
         {
-            SetModuleScanning(false);
+            _moduleLoadGate.Release();
+            if (revision == _moduleLoadRevision)
+                SetModuleScanning(false);
         }
     }
 
@@ -157,7 +182,7 @@ public sealed partial class PluginsBuildPage
     private (UnrealEngineInfo Engine, ProcessStartInfo Command) ReadModuleBuild()
     {
         var engine = GetSelectedEngine() ?? throw new InvalidOperationException("请先选择目标引擎。");
-        if (_moduleCatalog is null || !string.Equals(_scannedModuleEngine, engine.EnginePath, StringComparison.OrdinalIgnoreCase))
+        if (_moduleCatalog is null || !string.Equals(_moduleCatalogEngine, engine.EnginePath, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("请先载入当前引擎的模块列表。");
         if (!int.TryParse(ModuleMaxParallelActions.Text, out var maxParallelActions) || maxParallelActions < 0)
             throw new InvalidOperationException("并发上限应为非负整数。");

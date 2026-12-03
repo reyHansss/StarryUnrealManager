@@ -1,7 +1,11 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DreamUnrealManager.Helpers;
 
 namespace DreamUnrealManager.Services;
 
@@ -11,6 +15,7 @@ public sealed class BuildModule(string name, string rulesPath) : ObservableObjec
 
     public string Name { get; } = name;
     public string RulesPath { get; } = rulesPath;
+    [JsonIgnore]
     public bool IsSelected
     {
         get => _isSelected;
@@ -28,9 +33,44 @@ internal static partial class ModuleBuildService
         AttributesToSkip = FileAttributes.ReparsePoint
     };
 
-    internal static ModuleCatalog Scan(string engineRoot)
+    internal static ModuleCatalog LoadCatalog(string engineRoot, string cacheDirectory, bool refresh = false)
     {
+        engineRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(engineRoot));
         var engine = GetEngineDirectory(engineRoot);
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(engineRoot.ToUpperInvariant())));
+        var cacheFile = Path.Combine(cacheDirectory, key + ".json");
+
+        // shortcut: 同一引擎目录的模块增删通过手动刷新更新，需要实时感知源码变化时再加失效检测。
+        if (!refresh && File.Exists(cacheFile))
+        {
+            try
+            {
+                var cached = JsonSerializer.Deserialize<ModuleCatalog>(File.ReadAllText(cacheFile));
+                if (cached is { Modules: not null, Targets: not null } &&
+                    cached.Modules.All(module => module is { Name.Length: > 0, RulesPath.Length: > 0 }) &&
+                    cached.Targets.All(target => !string.IsNullOrEmpty(target)))
+                    return cached;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                AppLogService.Warn($"读取引擎模块缓存失败，将重新扫描：{ex.Message}", "ModuleBuild");
+            }
+        }
+
+        var catalog = Scan(engine);
+        try
+        {
+            AtomicFile.WriteAllText(cacheFile, JsonSerializer.Serialize(catalog));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLogService.Warn($"保存引擎模块缓存失败：{ex.Message}", "ModuleBuild");
+        }
+        return catalog;
+    }
+
+    private static ModuleCatalog Scan(string engine)
+    {
         var source = Path.Combine(engine, "Source");
         var moduleRoots = new[] { source, Path.Combine(engine, "Plugins") };
         var modules = moduleRoots.SelectMany(root => FindRules(root, "*.Build.cs"))

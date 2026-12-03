@@ -538,7 +538,6 @@
                 <!-- 右侧按钮 + 布局切换 -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <controls:Segmented x:Name="LayoutSegmented"
-                                        SelectedIndex="0"
                                         SelectionChanged="LayoutSegmented_SelectionChanged">
                         <controls:SegmentedItem>
                             <StackPanel Orientation="Horizontal" Spacing="6">
