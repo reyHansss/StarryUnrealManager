@@ -1,17 +1,22 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace DreamUnrealManager.Services;
 
-public sealed class BuildModule(string name, string rulesPath)
+public sealed class BuildModule(string name, string rulesPath) : ObservableObject
 {
+    private bool _isSelected;
+
     public string Name { get; } = name;
     public string RulesPath { get; } = rulesPath;
-    public bool IsSelected { get; set; }
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
 }
-
-internal enum ModuleBuildMode { Combined, Sequential, Target }
 
 internal record ModuleCatalog(IReadOnlyList<BuildModule> Modules, IReadOnlyList<string> Targets);
 
@@ -23,59 +28,31 @@ internal static partial class ModuleBuildService
         AttributesToSkip = FileAttributes.ReparsePoint
     };
 
-    internal static ModuleCatalog Scan(string engineRoot, string project, string plugin)
+    internal static ModuleCatalog Scan(string engineRoot)
     {
         var engine = GetEngineDirectory(engineRoot);
-        ValidateDescriptor(project, ".uproject");
-        ValidateDescriptor(plugin, ".uplugin");
-
         var source = Path.Combine(engine, "Source");
-        var targetRoots = new List<string> { source };
-        var moduleRoots = new List<string> { source, Path.Combine(engine, "Plugins") };
-        if (project.Length > 0)
-        {
-            var projectRoot = Path.GetDirectoryName(project)!;
-            var projectSource = Path.Combine(projectRoot, "Source");
-            targetRoots.Add(projectSource);
-            moduleRoots.Add(projectSource);
-            moduleRoots.Add(Path.Combine(projectRoot, "Plugins"));
-            using var descriptor = JsonDocument.Parse(File.ReadAllText(project), new JsonDocumentOptions
-            {
-                AllowTrailingCommas = true,
-                CommentHandling = JsonCommentHandling.Skip
-            });
-            if (descriptor.RootElement.TryGetProperty("AdditionalPluginDirectories", out var directories))
-            {
-                foreach (var directory in directories.EnumerateArray())
-                    moduleRoots.Add(Path.GetFullPath(directory.GetString()!, projectRoot));
-            }
-        }
-        if (plugin.Length > 0)
-            moduleRoots.Add(Path.Combine(Path.GetDirectoryName(plugin)!, "Source"));
-
+        var moduleRoots = new[] { source, Path.Combine(engine, "Plugins") };
         var modules = moduleRoots.SelectMany(root => FindRules(root, "*.Build.cs"))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(path => new BuildModule(Path.GetFileName(path)[..^".Build.cs".Length], path))
             .Where(module => module.Name != "PLUGIN_NAME" && Identifier().IsMatch(module.Name))
             .OrderBy(module => module.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        var targets = targetRoots.SelectMany(root => FindRules(root, "*.Target.cs"))
+        var targets = FindRules(source, "*.Target.cs")
             .Select(path => Path.GetFileName(path)[..^".Target.cs".Length])
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
         return new ModuleCatalog(modules, targets);
     }
 
-    internal static IReadOnlyList<ProcessStartInfo> CreatePlan(string engineRoot, string project, string plugin,
-        string target, string platform, string configuration, ModuleBuildMode mode, int maxParallelActions,
-        IEnumerable<string> selectedModules)
+    internal static ProcessStartInfo CreateCommand(string engineRoot, string target, string platform,
+        string configuration, int maxParallelActions, IEnumerable<string> selectedModules)
     {
         var engine = GetEngineDirectory(engineRoot);
-        ValidateDescriptor(project, ".uproject");
-        ValidateDescriptor(plugin, ".uplugin");
-        var modules = mode == ModuleBuildMode.Target ? [] : selectedModules.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var modules = selectedModules.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (!Identifier().IsMatch(target) || !Identifier().IsMatch(platform) || !Identifier().IsMatch(configuration))
             throw new InvalidOperationException("请选择有效的 Target、平台和构建配置。");
-        if (mode != ModuleBuildMode.Target && (modules.Length == 0 || modules.Any(name => !Identifier().IsMatch(name))))
+        if (modules.Length == 0 || modules.Any(name => !Identifier().IsMatch(name)))
             throw new InvalidOperationException("请勾选至少一个有效的构建模块。");
         if (maxParallelActions < 0)
             throw new InvalidOperationException("并发上限应为非负整数。");
@@ -84,43 +61,27 @@ internal static partial class ModuleBuildService
         if (!File.Exists(ubt))
             throw new InvalidOperationException($"未找到所选引擎的 UnrealBuildTool.dll：{ubt}。请先准备该引擎的构建工具。");
         var dotnet = FindDotnet(engine, ubt);
-        var arguments = new List<string> { ubt, target, platform, configuration, "-WaitMutex" };
-        // 单模块增量构建可能和其他目标共享同一套引擎产物。
-        if (mode != ModuleBuildMode.Target)
-            arguments.Add("-IgnoreJunk");
-        if (project.Length > 0)
-            arguments.Add("-Project=" + project);
-        if (plugin.Length > 0)
-            arguments.Add("-Plugin=" + plugin);
+        // 模块增量构建会和其他 Target 共用引擎产物。
+        var arguments = new List<string> { ubt, target, platform, configuration, "-WaitMutex", "-IgnoreJunk" };
         if (maxParallelActions > 0)
             arguments.Add($"-MaxParallelActions={maxParallelActions}");
+        arguments.Add("-Module=" + string.Join('+', modules));
 
-        var directory = Path.Combine(engine, "Source");
-        return mode switch
-        {
-            ModuleBuildMode.Target => [CreateStartInfo(dotnet, directory, arguments)],
-            ModuleBuildMode.Combined => [CreateStartInfo(dotnet, directory, [.. arguments, "-Module=" + string.Join('+', modules)])],
-            ModuleBuildMode.Sequential => modules.Select(name => CreateStartInfo(dotnet, directory, [.. arguments, "-Module=" + name])).ToArray(),
-            _ => throw new ArgumentOutOfRangeException(nameof(mode))
-        };
+        return CreateStartInfo(dotnet, Path.Combine(engine, "Source"), arguments);
     }
 
     internal static string FormatCommand(ProcessStartInfo info) =>
         "& " + Quote(info.FileName) + " " + string.Join(" ", info.ArgumentList.Select(Quote));
 
-    internal static string FormatPreview(IReadOnlyList<ProcessStartInfo> plan)
-    {
-        var info = plan[0];
-        return string.Join(Environment.NewLine,
-            "$env:DOTNET_ROOT = " + Quote(info.Environment["DOTNET_ROOT"]!),
-            "$env:DOTNET_ROOT_X64 = $env:DOTNET_ROOT",
-            "$env:DOTNET_MULTILEVEL_LOOKUP = '0'",
-            "$env:DOTNET_ROLL_FORWARD = 'LatestMajor'",
-            "$env:PATH = $env:DOTNET_ROOT + ';' + $env:PATH",
-            "Set-Location -LiteralPath " + Quote(info.WorkingDirectory),
-            string.Join(Environment.NewLine, plan.Select(item => FormatCommand(item) + Environment.NewLine +
-                "if ($LASTEXITCODE -ne 0) { throw \"UBT 失败：$LASTEXITCODE\" }")));
-    }
+    internal static string FormatPreview(ProcessStartInfo command) => string.Join(Environment.NewLine,
+        "$env:DOTNET_ROOT = " + Quote(command.Environment["DOTNET_ROOT"]!),
+        "$env:DOTNET_ROOT_X64 = $env:DOTNET_ROOT",
+        "$env:DOTNET_MULTILEVEL_LOOKUP = '0'",
+        "$env:DOTNET_ROLL_FORWARD = 'LatestMajor'",
+        "$env:PATH = $env:DOTNET_ROOT + ';' + $env:PATH",
+        "Set-Location -LiteralPath " + Quote(command.WorkingDirectory),
+        FormatCommand(command),
+        "if ($LASTEXITCODE -ne 0) { throw \"UBT 失败：$LASTEXITCODE\" }");
 
     private static string FindDotnet(string engine, string ubt)
     {
@@ -178,12 +139,6 @@ internal static partial class ModuleBuildService
 
     private static IEnumerable<string> FindRules(string root, string pattern) =>
         Directory.Exists(root) ? Directory.EnumerateFiles(root, pattern, ScanOptions) : [];
-
-    private static void ValidateDescriptor(string path, string extension)
-    {
-        if (path.Length > 0 && (!Path.IsPathFullyQualified(path) || !path.EndsWith(extension, StringComparison.OrdinalIgnoreCase) || !File.Exists(path)))
-            throw new InvalidOperationException($"请选择存在的 {extension} 文件：{path}");
-    }
 
     private static string Quote(string value) => "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
 

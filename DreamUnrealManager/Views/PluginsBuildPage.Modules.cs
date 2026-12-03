@@ -1,17 +1,17 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using DreamUnrealManager.Models;
 using DreamUnrealManager.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Windows.Storage.Pickers;
 
 namespace DreamUnrealManager.Views;
 
 public sealed partial class PluginsBuildPage
 {
     private ModuleCatalog? _moduleCatalog;
-    private string? _moduleBuildCommands;
-    private (string Engine, string Project, string Plugin) _scannedModuleInputs;
+    private string? _moduleBuildCommand;
+    private string? _scannedModuleEngine;
 
     private bool IsModuleBuild => BuildKind.SelectedIndex == 1;
 
@@ -23,53 +23,32 @@ public sealed partial class PluginsBuildPage
         var pluginVisibility = IsModuleBuild ? Visibility.Collapsed : Visibility.Visible;
         PluginBuildPanel.Visibility = PluginVersionModePanel.Visibility = PluginBuildConfiguration.Visibility =
             PluginOutputPanel.Visibility = OpenOutputButton.Visibility = pluginVisibility;
-        ModuleBuildPanel.Visibility = IsModuleBuild ? Visibility.Visible : Visibility.Collapsed;
+        ModuleBuildPanel.Visibility = ModuleBuildConfiguration.Visibility = IsModuleBuild ? Visibility.Visible : Visibility.Collapsed;
         CommandPreviewPanel.Visibility = Visibility.Collapsed;
         BuildModeRadio_Checked(sender, e);
     }
 
-    private (string Engine, string Project, string Plugin) ReadModuleInputs() =>
-        (GetSelectedEngine()?.EnginePath ?? "", ModuleProjectPath.Text.Trim(), ModulePluginPath.Text.Trim());
-
     private void ModuleInput_Changed(object sender, RoutedEventArgs e)
     {
-        if (ModulePluginPath is null || CommandPreviewPanel is null ||
-            sender is ComboBox { SelectedItem: null })
+        if (CommandPreviewPanel is null || sender is ComboBox { SelectedItem: null })
             return;
 
         CommandPreviewPanel.Visibility = Visibility.Collapsed;
-        if (_moduleCatalog is null || _scannedModuleInputs == ReadModuleInputs())
+        if (_moduleCatalog is null || string.Equals(_scannedModuleEngine, GetSelectedEngine()?.EnginePath, StringComparison.OrdinalIgnoreCase))
             return;
 
-        _moduleCatalog = null;
+        SetModuleCatalog(null);
         ModuleList.ItemsSource = null;
         ModuleTarget.ItemsSource = null;
         ModuleTarget.Text = "";
-        ModuleScanStatus.Text = "构建路径已更改，请载入模块。";
+        ModuleScanStatus.Text = "目标引擎已更改，请载入模块。";
         ScanModulesButton.Content = "载入模块";
-    }
-
-    private async void BrowseModuleDescriptor_Click(object sender, RoutedEventArgs e)
-    {
-        var isProject = ReferenceEquals(sender, BrowseModuleProjectButton);
-        var picker = new FileOpenPicker(App.MainWindow.AppWindow.Id);
-        picker.FileTypeFilter.Add(isProject ? ".uproject" : ".uplugin");
-        try
-        {
-            var selected = await picker.PickSingleFileAsync();
-            if (selected is not null)
-                (isProject ? ModuleProjectPath : ModulePluginPath).Text = selected.Path;
-        }
-        catch (Exception ex)
-        {
-            ModuleScanStatus.Text = ex.Message;
-        }
     }
 
     private async void ScanModules_Click(object sender, RoutedEventArgs e)
     {
-        var inputs = ReadModuleInputs();
-        if (inputs.Engine.Length == 0)
+        var enginePath = GetSelectedEngine()?.EnginePath;
+        if (string.IsNullOrWhiteSpace(enginePath))
         {
             ModuleScanStatus.Text = "请先选择目标引擎。";
             return;
@@ -79,10 +58,10 @@ public sealed partial class PluginsBuildPage
         ModuleScanStatus.Text = "正在读取模块和 Target…";
         try
         {
-            var catalog = await Task.Run(() => ModuleBuildService.Scan(inputs.Engine, inputs.Project, inputs.Plugin));
-            if (inputs != ReadModuleInputs())
+            var catalog = await Task.Run(() => ModuleBuildService.Scan(enginePath));
+            if (!string.Equals(enginePath, GetSelectedEngine()?.EnginePath, StringComparison.OrdinalIgnoreCase))
             {
-                ModuleScanStatus.Text = "构建路径已更改，请重新载入模块。";
+                ModuleScanStatus.Text = "目标引擎已更改，请重新载入模块。";
                 return;
             }
 
@@ -91,8 +70,8 @@ public sealed partial class PluginsBuildPage
             foreach (var module in catalog.Modules)
                 module.IsSelected = selectedPaths.Contains(module.RulesPath);
 
+            const string preferredTarget = "UnrealEditor";
             var previousTarget = ModuleTarget.Text;
-            var preferredTarget = inputs.Project.Length > 0 ? Path.GetFileNameWithoutExtension(inputs.Project) + "Editor" : "UnrealEditor";
             ModuleTarget.ItemsSource = catalog.Targets;
             ModuleTarget.SelectedItem = catalog.Targets.FirstOrDefault(target => target == previousTarget)
                 ?? catalog.Targets.FirstOrDefault(target => target == preferredTarget)
@@ -100,9 +79,10 @@ public sealed partial class PluginsBuildPage
             if (ModuleTarget.SelectedItem is null)
                 ModuleTarget.Text = preferredTarget;
 
-            _moduleCatalog = catalog;
-            _scannedModuleInputs = inputs;
+            SetModuleCatalog(catalog);
+            _scannedModuleEngine = enginePath;
             UpdateModuleFilter();
+            CommandPreviewPanel.Visibility = Visibility.Collapsed;
             ScanModulesButton.Content = "刷新模块";
         }
         catch (Exception ex)
@@ -115,7 +95,27 @@ public sealed partial class PluginsBuildPage
         }
     }
 
-    private void ModuleFilter_Changed(object sender, TextChangedEventArgs e) => UpdateModuleFilter();
+    private void SetModuleCatalog(ModuleCatalog? catalog)
+    {
+        if (_moduleCatalog is not null)
+            foreach (var module in _moduleCatalog.Modules)
+                module.PropertyChanged -= ModuleSelection_Changed;
+        _moduleCatalog = catalog;
+        if (catalog is not null)
+            foreach (var module in catalog.Modules)
+                module.PropertyChanged += ModuleSelection_Changed;
+    }
+
+    private void ModuleFilter_Changed(object sender, RoutedEventArgs e) => UpdateModuleFilter();
+
+    private void ModuleSelection_Changed(object? sender, PropertyChangedEventArgs e)
+    {
+        CommandPreviewPanel.Visibility = Visibility.Collapsed;
+        if (ModuleSelectedOnly.IsChecked == true)
+            DispatcherQueue.TryEnqueue(UpdateModuleFilter);
+        else
+            UpdateModuleCount(ModuleList.Items.Count);
+    }
 
     private void UpdateModuleFilter()
     {
@@ -123,25 +123,31 @@ public sealed partial class PluginsBuildPage
             return;
 
         var filter = ModuleFilter.Text.Trim();
-        var visibleModules = _moduleCatalog.Modules.Where(module => module.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var selectedOnly = ModuleSelectedOnly.IsChecked == true;
+        var visibleModules = _moduleCatalog.Modules.Where(module => (!selectedOnly || module.IsSelected)
+            && module.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
         ModuleList.ItemsSource = visibleModules;
-        ModuleScanStatus.Text = $"显示 {visibleModules.Length} / {_moduleCatalog.Modules.Count} 个模块";
+        UpdateModuleCount(visibleModules.Length);
     }
 
-    private (UnrealEngineInfo Engine, IReadOnlyList<ProcessStartInfo> Plan) ReadModulePlan()
+    private void UpdateModuleCount(int visibleCount)
+    {
+        var modules = _moduleCatalog!.Modules;
+        ModuleScanStatus.Text = $"已选 {modules.Count(module => module.IsSelected)} 个，显示 {visibleCount} / {modules.Count} 个";
+    }
+
+    private (UnrealEngineInfo Engine, ProcessStartInfo Command) ReadModuleBuild()
     {
         var engine = GetSelectedEngine() ?? throw new InvalidOperationException("请先选择目标引擎。");
-        var inputs = ReadModuleInputs();
-        if (_moduleCatalog is null || _scannedModuleInputs != inputs)
-            throw new InvalidOperationException("请先载入当前引擎和路径的模块列表。");
+        if (_moduleCatalog is null || !string.Equals(_scannedModuleEngine, engine.EnginePath, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("请先载入当前引擎的模块列表。");
         if (!int.TryParse(ModuleMaxParallelActions.Text, out var maxParallelActions) || maxParallelActions < 0)
             throw new InvalidOperationException("并发上限应为非负整数。");
 
-        var configuration = (ModuleConfiguration.SelectedItem as ComboBoxItem)?.Content as string ?? "Development";
+        var configuration = ModuleConfiguration.SelectedItem as string ?? "Development";
         var selectedModules = _moduleCatalog.Modules.Where(module => module.IsSelected).Select(module => module.Name);
-        var plan = ModuleBuildService.CreatePlan(inputs.Engine, inputs.Project, inputs.Plugin,
-            ModuleTarget.Text.Trim(), ModulePlatform.Text.Trim(), configuration, (ModuleBuildMode)ModuleMode.SelectedIndex,
-            maxParallelActions, selectedModules);
-        return (engine, plan);
+        var command = ModuleBuildService.CreateCommand(engine.EnginePath, ModuleTarget.Text.Trim(), ModulePlatform.Text.Trim(),
+            configuration, maxParallelActions, selectedModules);
+        return (engine, command);
     }
 }

@@ -40,7 +40,7 @@ Dream Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦�
 
 - 管理本地 `.uproject` 并快速启动
 - 管理多个 Unreal Engine 安装目录
-- 可视化执行插件打包、引擎模块和项目模块构建
+- 可视化执行插件打包和引擎模块构建
 - 管理 Unreal Horde 服务、日志与注册表配置
 - 统一 IDE、主题、透明度等开发体验设置
 

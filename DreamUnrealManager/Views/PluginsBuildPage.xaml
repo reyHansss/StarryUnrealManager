@@ -204,45 +204,21 @@
 
                 <Border x:Name="ModuleBuildPanel" Style="{StaticResource CardStyle}" Visibility="Collapsed">
                     <StackPanel Spacing="12">
-                        <TextBlock Text="模块构建" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Text="编译引擎源码模块需使用源码版引擎。安装版可构建项目和插件模块。"
-                                   Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="ModuleProjectPath" Header="项目文件（可选）"
-                                     PlaceholderText=".uproject" TextChanged="ModuleInput_Changed" />
-                            <Button x:Name="BrowseModuleProjectButton" Grid.Column="1" Content="选择项目"
-                                    VerticalAlignment="Bottom" Click="BrowseModuleDescriptor_Click" />
-                        </Grid>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="ModulePluginPath" Header="外部插件（可选）"
-                                     PlaceholderText=".uplugin" TextChanged="ModuleInput_Changed" />
-                            <Button Grid.Column="1" Content="选择插件" VerticalAlignment="Bottom" Click="BrowseModuleDescriptor_Click" />
-                        </Grid>
-                        <Grid ColumnDefinitions="2*,*,*,*" ColumnSpacing="8">
-                            <ComboBox x:Name="ModuleTarget" Header="Target" IsEditable="True" HorizontalAlignment="Stretch" />
-                            <TextBox x:Name="ModulePlatform" Grid.Column="1" Header="平台" Text="Win64" />
-                            <ComboBox x:Name="ModuleConfiguration" Grid.Column="2" Header="配置" SelectedIndex="0" HorizontalAlignment="Stretch">
-                                <ComboBoxItem Content="Development" />
-                                <ComboBoxItem Content="DebugGame" />
-                                <ComboBoxItem Content="Debug" />
-                                <ComboBoxItem Content="Shipping" />
-                                <ComboBoxItem Content="Test" />
-                            </ComboBox>
-                            <TextBox x:Name="ModuleMaxParallelActions" Grid.Column="3" Header="并发上限" Text="0"
-                                     ToolTipService.ToolTip="0 表示使用 UBT 的默认并发设置" />
-                        </Grid>
-                        <ComboBox x:Name="ModuleMode" Header="构建方式" SelectedIndex="0" MinWidth="200">
-                            <ComboBoxItem Content="合并构建所选模块" />
-                            <ComboBoxItem Content="逐模块构建（按列表顺序）" />
-                            <ComboBoxItem Content="完整 Target 构建" />
-                        </ComboBox>
+                        <TextBlock Text="模块选择" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="编译引擎源码模块需使用源码版引擎。" TextWrapping="Wrap"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <TextBox x:Name="ModuleFilter" PlaceholderText="按模块名搜索"
                                      AutomationProperties.Name="搜索模块" TextChanged="ModuleFilter_Changed" />
                             <Button x:Name="ScanModulesButton" Grid.Column="1" Content="载入模块" Click="ScanModules_Click" />
                         </Grid>
-                        <TextBlock x:Name="ModuleScanStatus" Text="选择引擎后载入模块。"
-                                   Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <CheckBox x:Name="ModuleSelectedOnly" MinWidth="0" Content="只显示已选模块"
+                                      Checked="ModuleFilter_Changed" Unchecked="ModuleFilter_Changed" />
+                            <TextBlock x:Name="ModuleScanStatus" Grid.Column="1" VerticalAlignment="Center"
+                                       Text="选择引擎后载入模块。" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                        </Grid>
                         <ListView x:Name="ModuleList" MaxHeight="220" SelectionMode="None"
                                   ScrollViewer.IsVerticalScrollChainingEnabled="False"
                                   AutomationProperties.Name="可构建模块">
@@ -253,6 +229,31 @@
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="ModuleBuildConfiguration" Style="{StaticResource CardStyle}" Visibility="Collapsed">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="构建配置" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+                            <TextBlock Text="构建类型:" VerticalAlignment="Center"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <RadioButtons x:Name="ModuleConfiguration" Grid.Column="1" MaxColumns="5" SelectedIndex="0"
+                                          AutomationProperties.Name="构建类型">
+                                <x:String>Development</x:String>
+                                <x:String>Shipping</x:String>
+                                <x:String>Debug</x:String>
+                                <x:String>DebugGame</x:String>
+                                <x:String>Test</x:String>
+                            </RadioButtons>
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="8">
+                            <ComboBox x:Name="ModuleTarget" Header="Target" IsEditable="True" HorizontalAlignment="Stretch" />
+                            <TextBox x:Name="ModulePlatform" Grid.Column="1" Header="目标平台" Text="Win64" />
+                            <TextBox x:Name="ModuleMaxParallelActions" Grid.Column="2" Header="并发上限" Text="0"
+                                     ToolTipService.ToolTip="0 表示使用 UBT 的默认并发设置" />
+                        </Grid>
                     </StackPanel>
                 </Border>
 

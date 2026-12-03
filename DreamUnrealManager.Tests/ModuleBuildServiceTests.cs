@@ -15,32 +15,46 @@ public sealed class ModuleBuildServiceTests : IDisposable
         var current = CreateEngine("Selected Engine", framework, sdk, architecture);
         var other = CreateEngine("Other Engine", "10.0.0", "10.0", "win-x64");
 
-        var first = Assert.Single(Plan(current, ModuleBuildMode.Combined, "Core", "CoreUObject", "core"));
-        var second = Assert.Single(Plan(other, ModuleBuildMode.Combined, "Core"));
+        var first = Command(current, "Core", "CoreUObject", "core");
+        var second = Command(other, "Core");
         Assert.Equal(Path.Combine(current, "Engine", "Binaries", "ThirdParty", "DotNet", sdk, architecture, "dotnet.exe"), first.FileName);
         Assert.Equal(Path.Combine(current, "Engine", "Source"), first.WorkingDirectory);
         Assert.Equal(Path.Combine(current, "Engine", "Binaries", "DotNET", "UnrealBuildTool", "UnrealBuildTool.dll"), first.ArgumentList[0]);
         Assert.Equal(Path.GetDirectoryName(first.FileName), first.Environment["DOTNET_ROOT_X64"]);
-        Assert.Contains("-Module=Core+CoreUObject", first.ArgumentList);
-        Assert.Contains("-IgnoreJunk", first.ArgumentList);
+        Assert.Equal(new[] { "UnrealEditor", "Win64", "Development", "-WaitMutex", "-IgnoreJunk",
+            "-MaxParallelActions=2", "-Module=Core+CoreUObject" }, first.ArgumentList.Skip(1));
         Assert.StartsWith(other + Path.DirectorySeparatorChar, second.FileName);
         Assert.StartsWith(other + Path.DirectorySeparatorChar, second.ArgumentList[0]);
     }
 
     [Fact]
-    public void BuildsInOrderAndOmitsTheModuleRestrictionForAWholeTarget()
+    public void RequiresAtLeastOneSelectedModule()
     {
         var engine = CreateEngine("Engine", "10.0.0", "10.0", "win-x64");
-        var sequential = Plan(engine, ModuleBuildMode.Sequential, "CoreUObject", "Core");
-        var target = Assert.Single(Plan(engine, ModuleBuildMode.Target));
-
-        Assert.Equal(new[] { "-Module=CoreUObject", "-Module=Core" }, sequential.Select(info => info.ArgumentList.Last()));
-        Assert.DoesNotContain(target.ArgumentList, argument => argument.StartsWith("-Module=", StringComparison.Ordinal));
-        Assert.Throws<InvalidOperationException>(() => Plan(engine, ModuleBuildMode.Combined));
+        Assert.Throws<InvalidOperationException>(() => Command(engine));
     }
 
-    private static IReadOnlyList<System.Diagnostics.ProcessStartInfo> Plan(string root, ModuleBuildMode mode, params string[] modules) =>
-        ModuleBuildService.CreatePlan(root, "", "", "UnrealEditor", "Win64", "Development", mode, 2, modules);
+    [Fact]
+    public void ScansEngineSourceAndBundledPlugins()
+    {
+        var engine = CreateEngine("Engine Root", "8.0.0", "8.0.300", "win-x64");
+        var source = Path.Combine(engine, "Engine", "Source");
+        var bundled = Directory.CreateDirectory(Path.Combine(engine, "Engine", "Plugins", "Example", "Source")).FullName;
+        var external = Directory.CreateDirectory(Path.Combine(engine, "ExternalProject", "Source")).FullName;
+        File.WriteAllText(Path.Combine(source, "Core.Build.cs"), "");
+        File.WriteAllText(Path.Combine(source, "UnrealEditor.Target.cs"), "");
+        File.WriteAllText(Path.Combine(bundled, "Bundled.Build.cs"), "");
+        File.WriteAllText(Path.Combine(external, "External.Build.cs"), "");
+        File.WriteAllText(Path.Combine(external, "ExternalEditor.Target.cs"), "");
+
+        var catalog = ModuleBuildService.Scan(engine);
+
+        Assert.Equal(new[] { "Bundled", "Core" }, catalog.Modules.Select(module => module.Name));
+        Assert.Equal("UnrealEditor", Assert.Single(catalog.Targets));
+    }
+
+    private static System.Diagnostics.ProcessStartInfo Command(string root, params string[] modules) =>
+        ModuleBuildService.CreateCommand(root, "UnrealEditor", "Win64", "Development", 2, modules);
 
     private string CreateEngine(string name, string framework, string sdk, string architecture)
     {

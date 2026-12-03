@@ -1063,12 +1063,12 @@ namespace DreamUnrealManager.Views
             if (_isBuildInProgress)
                 return;
 
-            (UnrealEngineInfo Engine, IReadOnlyList<ProcessStartInfo> Plan)? moduleBuild = null;
+            (UnrealEngineInfo Engine, ProcessStartInfo Command)? moduleBuild = null;
             if (IsModuleBuild)
             {
                 try
                 {
-                    moduleBuild = ReadModulePlan();
+                    moduleBuild = ReadModuleBuild();
                 }
                 catch (Exception ex)
                 {
@@ -1082,8 +1082,8 @@ namespace DreamUnrealManager.Views
             }
 
             var buildName = moduleBuild is null ? _currentPluginInfo?.FriendlyName ?? "插件" : "引擎模块";
-            _moduleBuildCommands = moduleBuild is { } module
-                ? string.Join(Environment.NewLine, module.Plan.Select(ModuleBuildService.FormatCommand)) : null;
+            _moduleBuildCommand = moduleBuild is { } module
+                ? ModuleBuildService.FormatCommand(module.Command) : null;
 
             // 清空之前的问题列表
             ClearIssues_Click(null, null);
@@ -1113,12 +1113,9 @@ namespace DreamUnrealManager.Views
                 if (moduleBuild is { } build)
                 {
                     _activeBatchTotal = 0;
-                    foreach (var command in build.Plan)
-                    {
-                        _currentEngineProgress = 0;
-                        await ExecuteBuildCommandAsync(build.Engine, command,
-                            ModuleBuildService.FormatCommand(command), _buildCancellationTokenSource.Token);
-                    }
+                    _currentEngineProgress = 0;
+                    await ExecuteBuildCommandAsync(build.Engine, build.Command,
+                        ModuleBuildService.FormatCommand(build.Command), _buildCancellationTokenSource.Token);
                 }
                 else if (SingleBuildRadio.IsChecked == true)
                 {
@@ -1601,7 +1598,7 @@ namespace DreamUnrealManager.Views
             {
                 if (IsModuleBuild)
                 {
-                    CommandPreviewText.Text = ModuleBuildService.FormatPreview(ReadModulePlan().Plan);
+                    CommandPreviewText.Text = ModuleBuildService.FormatPreview(ReadModuleBuild().Command);
                     CommandPreviewPanel.Visibility = Visibility.Visible;
                     WriteToTerminal("已生成模块构建命令预览", TerminalMessageType.Info);
                     return;
@@ -2352,7 +2349,7 @@ namespace DreamUnrealManager.Views
             content.AppendLine(new string('=', 60));
 
             // 构建信息摘要
-            if (_moduleBuildCommands is null && _currentPluginInfo != null)
+            if (_moduleBuildCommand is null && _currentPluginInfo != null)
             {
                 content.AppendLine($"插件名称: {_currentPluginInfo.GetDisplayName()}");
                 content.AppendLine($"插件版本: {_currentPluginInfo.GetVersionString()}");
@@ -2361,10 +2358,10 @@ namespace DreamUnrealManager.Views
             content.AppendLine($"错误总数: {_errorCount}    警告总数: {_warningCount}");
             content.AppendLine(new string('=', 60));
 
-            if (_moduleBuildCommands is not null)
+            if (_moduleBuildCommand is not null)
             {
                 content.AppendLine("执行的构建命令:");
-                content.AppendLine(_moduleBuildCommands);
+                content.AppendLine(_moduleBuildCommand);
                 content.AppendLine();
             }
             else if (_selectedEnginesForBatch.Count > 0)
