@@ -1,10 +1,11 @@
 ﻿// Services/ProgressLogDialog.cs
-using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using System;
 using System.Threading;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace DreamUnrealManager.Services
 {
@@ -12,7 +13,7 @@ namespace DreamUnrealManager.Services
     {
         private readonly ContentDialog _dlg;
         private readonly ProgressBar _bar;
-        private readonly TextBox _tb;
+        private readonly TextBlock _logText;
 
         private readonly CancellationTokenSource _cts;
         public CancellationToken Token => _cts.Token;
@@ -21,13 +22,27 @@ namespace DreamUnrealManager.Services
         {
             _cts = new CancellationTokenSource();
 
-            _tb = new TextBox
+            // 日志更新时保留滚动容器的位置，避免重新设置 TextBox.Text 把视图带回顶部。
+            _logText = new TextBlock
             {
-                IsReadOnly = true,
-                AcceptsReturn = true,
+                IsTextSelectionEnabled = true,
                 TextWrapping = TextWrapping.Wrap,
-                FontFamily = new FontFamily("Consolas"),
-                MinHeight = 180
+                FontFamily = new FontFamily("Consolas")
+            };
+            var logScroll = new ScrollViewer
+            {
+                Content = _logText,
+                IsTabStop = true,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            };
+            AutomationProperties.SetName(logScroll, "输出日志");
+            var logCard = new Border
+            {
+                Style = (Style)Application.Current.Resources["SubCardStyle"],
+                MinHeight = 180,
+                MaxHeight = 240,
+                Child = logScroll
             };
 
             _bar = new ProgressBar
@@ -41,13 +56,18 @@ namespace DreamUnrealManager.Services
             var copyBtn = new Button { Content = "复制日志", Margin = new Thickness(0, 6, 0, 0) };
             copyBtn.Click += (_, __) =>
             {
-                try { Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(new Windows.ApplicationModel.DataTransfer.DataPackage { RequestedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy, }); var dp = new Windows.ApplicationModel.DataTransfer.DataPackage(); dp.SetText(_tb.Text); Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp); }
+                try
+                {
+                    var data = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
+                    data.SetText(_logText.Text);
+                    Clipboard.SetContent(data);
+                }
                 catch { }
             };
 
             var stack = new StackPanel { Spacing = 8 };
             stack.Children.Add(_bar);
-            stack.Children.Add(_tb);
+            stack.Children.Add(logCard);
             stack.Children.Add(copyBtn);
 
             _dlg = new ContentDialog
@@ -89,13 +109,13 @@ namespace DreamUnrealManager.Services
         public void AppendLine(string line)
         {
             if (string.IsNullOrEmpty(line)) return;
-            if (_tb.DispatcherQueue?.HasThreadAccess == true)
+            if (_logText.DispatcherQueue?.HasThreadAccess == true)
             {
-                _tb.Text += ( _tb.Text.Length > 0 ? Environment.NewLine : string.Empty) + line;
+                _logText.Text += (_logText.Text.Length > 0 ? Environment.NewLine : string.Empty) + line;
             }
             else
             {
-                _tb.DispatcherQueue?.TryEnqueue(() => AppendLine(line));
+                _logText.DispatcherQueue?.TryEnqueue(() => AppendLine(line));
             }
         }
 
