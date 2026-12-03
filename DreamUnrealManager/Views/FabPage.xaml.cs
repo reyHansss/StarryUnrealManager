@@ -30,18 +30,6 @@ public sealed partial class FabPage : Page
         }
     }
 
-    private async void OpenLibrary_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            LibraryError.IsOpen = !await Windows.System.Launcher.LaunchUriAsync(new Uri("https://www.fab.com/library"));
-        }
-        catch
-        {
-            LibraryError.IsOpen = true;
-        }
-    }
-
     private string? UpdateDownloadFolder()
     {
         var folder = SettingsService.Get<string?>(SettingsService.FabDownloadDirectoryKey);

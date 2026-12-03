@@ -29,10 +29,6 @@
         <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     </PropertyGroup>
     <ItemGroup>
-        <AssemblyMetadata Include="FabOAuthAuthorizeUrl" Value="$(FabOAuthAuthorizeUrl)" Condition="'$(FabOAuthAuthorizeUrl)' != ''"/>
-        <AssemblyMetadata Include="FabOAuthTokenUrl" Value="$(FabOAuthTokenUrl)" Condition="'$(FabOAuthTokenUrl)' != ''"/>
-    </ItemGroup>
-    <ItemGroup>
         <Manifest Include="$(ApplicationManifest)"/>
     </ItemGroup>
     <ItemGroup>
