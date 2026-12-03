@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:services="using:DreamUnrealManager.Services"
     mc:Ignorable="d">
 
@@ -42,13 +43,25 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="24" Spacing="16">
 
-                <!-- 页面标题 -->
-                <TextBlock Text="构建" Style="{StaticResource TitleTextBlockStyle}" />
-                <ComboBox x:Name="BuildKind" Header="构建内容" SelectedIndex="0" MinWidth="180"
-                          SelectionChanged="BuildKind_Changed">
-                    <ComboBoxItem Content="插件打包" />
-                    <ComboBoxItem Content="引擎模块" />
-                </ComboBox>
+                <!-- 页面标题：左侧标题，右侧切换构建内容 -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Text="构建" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+                    <controls:Segmented x:Name="BuildKind" Grid.Column="1" SelectedIndex="0" VerticalAlignment="Center"
+                                        AutomationProperties.Name="构建内容" SelectionChanged="BuildKind_Changed">
+                        <controls:SegmentedItem>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xEA86;" />
+                                <TextBlock Text="插件打包" />
+                            </StackPanel>
+                        </controls:SegmentedItem>
+                        <controls:SegmentedItem>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xF158;" />
+                                <TextBlock Text="引擎模块" />
+                            </StackPanel>
+                        </controls:SegmentedItem>
+                    </controls:Segmented>
+                </Grid>
 
                 <!-- 插件信息卡片 -->
                 <Border x:Name="PluginBuildPanel" Style="{StaticResource CardStyle}">
