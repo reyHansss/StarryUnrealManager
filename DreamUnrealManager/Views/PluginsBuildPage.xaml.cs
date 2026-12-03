@@ -260,7 +260,7 @@ namespace DreamUnrealManager.Views
                 UpdateNavigationStatus(false, 0, "就绪");
 
                 // 页面加载完成后显示欢迎消息
-                WriteToTerminal("插件构建页面已就绪", TerminalMessageType.Success);
+                WriteToTerminal("构建页面已就绪", TerminalMessageType.Success);
 
                 TerminalEmptyState.FontFamily = TerminalOutput.FontFamily = new FontFamily(SettingsService.Get("Console.Font", "Consolas"));
                 WriteToTerminal("Powered by Dream Moon. © 2025", TerminalMessageType.Info);
@@ -911,7 +911,7 @@ namespace DreamUnrealManager.Views
         {
             try
             {
-                if (SingleBuildRadio?.IsChecked == true)
+                if (BuildKind?.SelectedIndex == 1 || SingleBuildRadio?.IsChecked == true)
                 {
                     if (SingleBuildPanel != null) SingleBuildPanel.Visibility = Visibility.Visible;
                     if (BatchBuildPanel != null) BatchBuildPanel.Visibility = Visibility.Collapsed;
@@ -1063,8 +1063,27 @@ namespace DreamUnrealManager.Views
             if (_isBuildInProgress)
                 return;
 
-            if (!ValidateInputs())
+            (UnrealEngineInfo Engine, IReadOnlyList<ProcessStartInfo> Plan)? moduleBuild = null;
+            if (IsModuleBuild)
+            {
+                try
+                {
+                    moduleBuild = ReadModulePlan();
+                }
+                catch (Exception ex)
+                {
+                    WriteToTerminal(ex.Message, TerminalMessageType.Warning);
+                    return;
+                }
+            }
+            else if (!ValidateInputs())
+            {
                 return;
+            }
+
+            var buildName = moduleBuild is null ? _currentPluginInfo?.FriendlyName ?? "插件" : "引擎模块";
+            _moduleBuildCommands = moduleBuild is { } module
+                ? string.Join(Environment.NewLine, module.Plan.Select(ModuleBuildService.FormatCommand)) : null;
 
             // 清空之前的问题列表
             ClearIssues_Click(null, null);
@@ -1072,16 +1091,15 @@ namespace DreamUnrealManager.Views
             _isBuildInProgress = true;
             _buildCancellationTokenSource = new CancellationTokenSource();
 
-            StartBuildButton.IsEnabled = false;
+            StartBuildButton.IsEnabled = BuildKind.IsEnabled = false;
+            if (moduleBuild is not null)
+                EngineVersionComboBox.IsEnabled = false;
             StopBuildButton.IsEnabled = true;
 
-            // 更新导航栏状态：开始构建
-            UpdateNavigationStatus(true, 1, "插件构建中...");
+            UpdateNavigationStatus(true, 1, $"{buildName}构建中...");
+            WriteToTerminal($"=== 开始{buildName}构建 ===", TerminalMessageType.Status);
 
-            WriteToTerminal("=== 开始插件构建 ===", TerminalMessageType.Status);
-
-            // 显示插件详细信息
-            if (_currentPluginInfo != null)
+            if (moduleBuild is null && _currentPluginInfo != null)
             {
                 WriteToTerminal($"插件名称: {_currentPluginInfo.GetDisplayName()}", TerminalMessageType.Info);
                 WriteToTerminal($"插件版本: {_currentPluginInfo.GetVersionString()}", TerminalMessageType.Info);
@@ -1091,8 +1109,18 @@ namespace DreamUnrealManager.Views
 
             try
             {
-                bool overallSuccess;
-                if (SingleBuildRadio.IsChecked == true)
+                var overallSuccess = true;
+                if (moduleBuild is { } build)
+                {
+                    _activeBatchTotal = 0;
+                    foreach (var command in build.Plan)
+                    {
+                        _currentEngineProgress = 0;
+                        await ExecuteBuildCommandAsync(build.Engine, command,
+                            ModuleBuildService.FormatCommand(command), _buildCancellationTokenSource.Token);
+                    }
+                }
+                else if (SingleBuildRadio.IsChecked == true)
                 {
                     overallSuccess = await PerformSingleBuildAsync(_buildCancellationTokenSource.Token);
                 }
@@ -1118,7 +1146,7 @@ namespace DreamUnrealManager.Views
 
                 // 构建常常要十几分钟，用户多半已经切走做别的事了。
                 BuildNotificationService.NotifyBuildFinished(
-                    _currentPluginInfo?.FriendlyName ?? "插件",
+                    buildName,
                     overallSuccess,
                     overallSuccess ? null : $"{_errorCount} 个错误、{_warningCount} 个警告");
             }
@@ -1133,17 +1161,16 @@ namespace DreamUnrealManager.Views
                 WriteToTerminal($"构建过程中发生错误: {ex.Message}", TerminalMessageType.Error);
                 UpdateNavigationStatus(false, 0, $"构建失败: {ex.Message}");
                 UpdateCurrentEngineInfo(null, "构建失败");
-                AppLogService.Error("插件构建失败", ex, "PluginsBuild");
+                AppLogService.Error($"{buildName}构建失败", ex, "PluginsBuild");
 
-                BuildNotificationService.NotifyBuildFinished(
-                    _currentPluginInfo?.FriendlyName ?? "插件", success: false, detail: ex.Message);
+                BuildNotificationService.NotifyBuildFinished(buildName, success: false, detail: ex.Message);
             }
             finally
             {
                 _isBuildInProgress = false;
                 RunOnUiThread(() =>
                 {
-                    StartBuildButton.IsEnabled = true;
+                    StartBuildButton.IsEnabled = BuildKind.IsEnabled = EngineVersionComboBox.IsEnabled = true;
                     StopBuildButton.IsEnabled = false;
                     BuildStatusCard.Visibility = Visibility.Collapsed;
                 });
@@ -1289,32 +1316,30 @@ namespace DreamUnrealManager.Views
             return summary;
         }
 
-        private async Task ExecuteRunUATCommand(UnrealEngineInfo? engine, CancellationToken cancellationToken)
+        private Task ExecuteRunUATCommand(UnrealEngineInfo engine, CancellationToken cancellationToken)
         {
-            if (engine == null)
+            var runUat = engine.UATPath;
+            if (!File.Exists(runUat))
+                throw new FileNotFoundException($"RunUAT.bat 不存在：{runUat}");
+
+            Directory.CreateDirectory(GetFinalOutputPath(engine));
+            var startInfo = new ProcessStartInfo(runUat, BuildRunUATArguments(engine))
             {
-                throw new ArgumentNullException(nameof(engine));
-            }
+                WorkingDirectory = Path.GetDirectoryName(runUat)!,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            return ExecuteBuildCommandAsync(engine, startInfo, BuildRunUATCommand(engine), cancellationToken);
+        }
 
-            UpdateCurrentEngineInfo(engine, "验证引擎配置");
-            UpdateNavigationStatus(true, 1, $"构建 {engine.DisplayName}");
-
-            WriteToTerminal($"验证引擎配置: {engine.DisplayName}", TerminalMessageType.Info);
-
-            var runUATPath = Path.Combine(engine.EnginePath, "Engine", "Build", "BatchFiles", "RunUAT.bat");
-            if (!File.Exists(runUATPath))
-                throw new Exception($"RunUAT.bat 不存在: {runUATPath}");
-
-            WriteToTerminal($"RunUAT.bat 路径: {runUATPath}", TerminalMessageType.Info);
-
-            var outputPath = GetFinalOutputPath(engine);
-            Directory.CreateDirectory(outputPath);
-
-            var command = BuildRunUATCommand(engine);
-            var arguments = BuildRunUATArguments(engine);
+        private async Task ExecuteBuildCommandAsync(UnrealEngineInfo engine, ProcessStartInfo startInfo,
+            string command, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             WriteToTerminal($"执行命令: {command}", TerminalMessageType.Status);
-
-            UpdateCurrentEngineInfo(engine, "启动 UAT 构建进程");
+            UpdateCurrentEngineInfo(engine, "启动构建进程");
             UpdateBuildProgress(5, "启动构建进程");
             UpdateBuildProgressBarState(false);
             UpdateNavigationStatus(true, 1, $"正在编译 {engine.DisplayName}");
@@ -1327,22 +1352,9 @@ namespace DreamUnrealManager.Views
             {
                 process = new Process
                 {
-                    StartInfo = new ProcessStartInfo
-                    {
-                        FileName = runUATPath,
-                        Arguments = arguments,
-                        WorkingDirectory = Path.GetDirectoryName(runUATPath) ?? engine.EnginePath,
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                        CreateNoWindow = true
-                    },
+                    StartInfo = startInfo.UseUtf8Output(),
                     EnableRaisingEvents = true
                 };
-
-                // RunUAT / AutomationTool 输出 UTF-8；不指定的话 .NET 会按控制台代码页解码，
-                // 中文系统上整份构建日志的中文都会变成乱码。
-                process.StartInfo.UseUtf8Output();
 
                 void OutputHandler(object? _, DataReceivedEventArgs e)
                 {
@@ -1587,6 +1599,13 @@ namespace DreamUnrealManager.Views
         {
             try
             {
+                if (IsModuleBuild)
+                {
+                    CommandPreviewText.Text = ModuleBuildService.FormatPreview(ReadModulePlan().Plan);
+                    CommandPreviewPanel.Visibility = Visibility.Visible;
+                    WriteToTerminal("已生成模块构建命令预览", TerminalMessageType.Info);
+                    return;
+                }
                 if (!ValidateInputs())
                     return;
 
@@ -2328,12 +2347,12 @@ namespace DreamUnrealManager.Views
             var content = new System.Text.StringBuilder();
 
             // 标题和基本信息
-            content.AppendLine($"Dream Unreal Manager 构建插件错误报告");
+            content.AppendLine("Dream Unreal Manager 构建错误报告");
             content.AppendLine($"生成时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             content.AppendLine(new string('=', 60));
 
             // 构建信息摘要
-            if (_currentPluginInfo != null)
+            if (_moduleBuildCommands is null && _currentPluginInfo != null)
             {
                 content.AppendLine($"插件名称: {_currentPluginInfo.GetDisplayName()}");
                 content.AppendLine($"插件版本: {_currentPluginInfo.GetVersionString()}");
@@ -2342,8 +2361,13 @@ namespace DreamUnrealManager.Views
             content.AppendLine($"错误总数: {_errorCount}    警告总数: {_warningCount}");
             content.AppendLine(new string('=', 60));
 
-            // 显示执行的 RunUAT 命令（如果可用）
-            if (_selectedEnginesForBatch != null && _selectedEnginesForBatch.Any())
+            if (_moduleBuildCommands is not null)
+            {
+                content.AppendLine("执行的构建命令:");
+                content.AppendLine(_moduleBuildCommands);
+                content.AppendLine();
+            }
+            else if (_selectedEnginesForBatch.Count > 0)
             {
                 content.AppendLine("执行的构建命令:");
                 foreach (var engine in _selectedEnginesForBatch.Take(1)) // 只显示第一个引擎的命令作为示例

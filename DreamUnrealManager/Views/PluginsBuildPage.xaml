@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:services="using:DreamUnrealManager.Services"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -42,11 +43,15 @@
             <StackPanel Margin="24" Spacing="16">
 
                 <!-- 页面标题 -->
-                <TextBlock Text="插件构建"
-                           Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="构建" Style="{StaticResource TitleTextBlockStyle}" />
+                <ComboBox x:Name="BuildKind" Header="构建内容" SelectedIndex="0" MinWidth="180"
+                          SelectionChanged="BuildKind_Changed">
+                    <ComboBoxItem Content="插件打包" />
+                    <ComboBoxItem Content="引擎模块" />
+                </ComboBox>
 
                 <!-- 插件信息卡片 -->
-                <Border Style="{StaticResource CardStyle}">
+                <Border x:Name="PluginBuildPanel" Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="12">
                         <TextBlock Text="插件信息"
                                    Style="{StaticResource SubtitleTextBlockStyle}" />
@@ -153,7 +158,7 @@
                                    Style="{StaticResource SubtitleTextBlockStyle}" />
 
                         <!-- 构建模式选择 -->
-                        <StackPanel Spacing="10">
+                        <StackPanel x:Name="PluginVersionModePanel" Spacing="10">
                             <RadioButton x:Name="SingleBuildRadio"
                                          Content="单版本构建"
                                          IsChecked="True"
@@ -170,7 +175,7 @@
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <ComboBox x:Name="EngineVersionComboBox"
                                       HorizontalAlignment="Stretch"
-                                      PlaceholderText="请选择引擎版本">
+                                      PlaceholderText="请选择引擎版本" SelectionChanged="ModuleInput_Changed">
                             </ComboBox>
                         </StackPanel>
 
@@ -197,8 +202,62 @@
                     </StackPanel>
                 </Border>
 
+                <Border x:Name="ModuleBuildPanel" Style="{StaticResource CardStyle}" Visibility="Collapsed">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="模块构建" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock Text="编译引擎源码模块需使用源码版引擎。安装版可构建项目和插件模块。"
+                                   Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="ModuleProjectPath" Header="项目文件（可选）"
+                                     PlaceholderText=".uproject" TextChanged="ModuleInput_Changed" />
+                            <Button x:Name="BrowseModuleProjectButton" Grid.Column="1" Content="选择项目"
+                                    VerticalAlignment="Bottom" Click="BrowseModuleDescriptor_Click" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="ModulePluginPath" Header="外部插件（可选）"
+                                     PlaceholderText=".uplugin" TextChanged="ModuleInput_Changed" />
+                            <Button Grid.Column="1" Content="选择插件" VerticalAlignment="Bottom" Click="BrowseModuleDescriptor_Click" />
+                        </Grid>
+                        <Grid ColumnDefinitions="2*,*,*,*" ColumnSpacing="8">
+                            <ComboBox x:Name="ModuleTarget" Header="Target" IsEditable="True" HorizontalAlignment="Stretch" />
+                            <TextBox x:Name="ModulePlatform" Grid.Column="1" Header="平台" Text="Win64" />
+                            <ComboBox x:Name="ModuleConfiguration" Grid.Column="2" Header="配置" SelectedIndex="0" HorizontalAlignment="Stretch">
+                                <ComboBoxItem Content="Development" />
+                                <ComboBoxItem Content="DebugGame" />
+                                <ComboBoxItem Content="Debug" />
+                                <ComboBoxItem Content="Shipping" />
+                                <ComboBoxItem Content="Test" />
+                            </ComboBox>
+                            <TextBox x:Name="ModuleMaxParallelActions" Grid.Column="3" Header="并发上限" Text="0"
+                                     ToolTipService.ToolTip="0 表示使用 UBT 的默认并发设置" />
+                        </Grid>
+                        <ComboBox x:Name="ModuleMode" Header="构建方式" SelectedIndex="0" MinWidth="200">
+                            <ComboBoxItem Content="合并构建所选模块" />
+                            <ComboBoxItem Content="逐模块构建（按列表顺序）" />
+                            <ComboBoxItem Content="完整 Target 构建" />
+                        </ComboBox>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="ModuleFilter" PlaceholderText="按模块名搜索"
+                                     AutomationProperties.Name="搜索模块" TextChanged="ModuleFilter_Changed" />
+                            <Button x:Name="ScanModulesButton" Grid.Column="1" Content="载入模块" Click="ScanModules_Click" />
+                        </Grid>
+                        <TextBlock x:Name="ModuleScanStatus" Text="选择引擎后载入模块。"
+                                   Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                        <ListView x:Name="ModuleList" MaxHeight="220" SelectionMode="None"
+                                  ScrollViewer.IsVerticalScrollChainingEnabled="False"
+                                  AutomationProperties.Name="可构建模块">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="services:BuildModule">
+                                    <CheckBox Content="{x:Bind Name}" IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
+                                              ToolTipService.ToolTip="{x:Bind RulesPath}" />
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </StackPanel>
+                </Border>
+
                 <!-- 构建配置卡片 -->
-                <Border Style="{StaticResource CardStyle}">
+                <Border x:Name="PluginBuildConfiguration" Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="12">
                         <TextBlock Text="构建配置"
                                    Style="{StaticResource SubtitleTextBlockStyle}" />
@@ -259,7 +318,7 @@
                 </Border>
 
                 <!-- 路径配置卡片 -->
-                <Border Style="{StaticResource CardStyle}">
+                <Border x:Name="PluginOutputPanel" Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="12">
                         <TextBlock Text="输出配置"
                                    Style="{StaticResource SubtitleTextBlockStyle}" />

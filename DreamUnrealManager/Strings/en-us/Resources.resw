@@ -71,7 +71,7 @@
     <value>Launcher</value>
   </data>
   <data name="Shell_PluginsBuild.Content" xml:space="preserve">
-    <value>Plugins Build</value>
+    <value>Build</value>
   </data>
   <data name="Shell_Fab.Content" xml:space="preserve">
       <value>Fab</value>
