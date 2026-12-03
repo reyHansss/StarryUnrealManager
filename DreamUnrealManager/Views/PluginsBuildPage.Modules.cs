@@ -42,7 +42,6 @@ public sealed partial class PluginsBuildPage
         ModuleTarget.ItemsSource = null;
         ModuleTarget.Text = "";
         ModuleScanStatus.Text = "目标引擎已更改，请载入模块。";
-        ScanModulesButton.Content = "载入模块";
     }
 
     private async void ScanModules_Click(object sender, RoutedEventArgs e)
@@ -83,7 +82,6 @@ public sealed partial class PluginsBuildPage
             _scannedModuleEngine = enginePath;
             UpdateModuleFilter();
             CommandPreviewPanel.Visibility = Visibility.Collapsed;
-            ScanModulesButton.Content = "刷新模块";
         }
         catch (Exception ex)
         {
@@ -111,7 +109,7 @@ public sealed partial class PluginsBuildPage
     private void ModuleSelection_Changed(object? sender, PropertyChangedEventArgs e)
     {
         CommandPreviewPanel.Visibility = Visibility.Collapsed;
-        if (ModuleSelectedOnly.IsChecked == true)
+        if (ModuleSelectedOnly.IsOn)
             DispatcherQueue.TryEnqueue(UpdateModuleFilter);
         else
             UpdateModuleCount(ModuleList.Items.Count);
@@ -123,7 +121,7 @@ public sealed partial class PluginsBuildPage
             return;
 
         var filter = ModuleFilter.Text.Trim();
-        var selectedOnly = ModuleSelectedOnly.IsChecked == true;
+        var selectedOnly = ModuleSelectedOnly.IsOn;
         var visibleModules = _moduleCatalog.Modules.Where(module => (!selectedOnly || module.IsSelected)
             && module.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
         ModuleList.ItemsSource = visibleModules;

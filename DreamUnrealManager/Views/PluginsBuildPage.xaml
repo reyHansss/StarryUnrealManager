@@ -208,17 +208,21 @@
                         <TextBlock Text="编译引擎源码模块需使用源码版引擎。" TextWrapping="Wrap"
                                    Style="{StaticResource CaptionTextBlockStyle}"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="ModuleFilter" PlaceholderText="按模块名搜索"
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="ModuleFilter" PlaceholderText="按模块名搜索" VerticalAlignment="Center"
                                      AutomationProperties.Name="搜索模块" TextChanged="ModuleFilter_Changed" />
-                            <Button x:Name="ScanModulesButton" Grid.Column="1" Content="载入模块" Click="ScanModules_Click" />
+                            <Button x:Name="ScanModulesButton" Grid.Column="1" Width="36" Height="32" Padding="0"
+                                    VerticalAlignment="Center" Click="ScanModules_Click"
+                                    AutomationProperties.Name="刷新模块" ToolTipService.ToolTip="载入或刷新模块列表">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE72C;" FontSize="16" />
+                            </Button>
+                            <ToggleSwitch x:Name="ModuleSelectedOnly" Grid.Column="2" MinWidth="0" Margin="4,0,0,0"
+                                          VerticalAlignment="Center" OnContent="只显示已选模块" OffContent="只显示已选模块"
+                                          AutomationProperties.Name="只显示已选模块" Toggled="ModuleFilter_Changed" />
                         </Grid>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                            <CheckBox x:Name="ModuleSelectedOnly" MinWidth="0" Content="只显示已选模块"
-                                      Checked="ModuleFilter_Changed" Unchecked="ModuleFilter_Changed" />
-                            <TextBlock x:Name="ModuleScanStatus" Grid.Column="1" VerticalAlignment="Center"
-                                       Text="选择引擎后载入模块。" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-                        </Grid>
+                        <TextBlock x:Name="ModuleScanStatus" Text="选择引擎后点击刷新图标载入模块。"
+                                   Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <ListView x:Name="ModuleList" MaxHeight="220" SelectionMode="None"
                                   ScrollViewer.IsVerticalScrollChainingEnabled="False"
                                   AutomationProperties.Name="可构建模块">
