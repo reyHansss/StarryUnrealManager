@@ -7,6 +7,19 @@
 
     <Page.Resources>
         <helpers:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+        <!-- 常用功能磁贴：卡片外观的按钮，图标在上，标题和说明在下 -->
+        <Style x:Key="HomeTileButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+
         <DataTemplate x:Key="FavoriteProjectTemplate" x:DataType="models:ProjectInfo">
             <Border Style="{StaticResource SubCardStyle}" Margin="0,0,0,8" Padding="10">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
@@ -36,61 +49,132 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
-                      HorizontalContentAlignment="Stretch">
-            <Grid Padding="24,24,24,32">
-                <StackPanel x:Name="ContentArea" MaxWidth="1120" Spacing="18">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <StackPanel Spacing="4">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                  HorizontalContentAlignment="Stretch">
+        <!-- 窗口较窄时常用功能改成两列 -->
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="WideLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="1000" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="NarrowLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="ProjectsTile.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="EnginesTile.(Grid.Column)" Value="2" />
+                        <Setter Target="EnginesTile.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="BuildTile.(Grid.Row)" Value="1" />
+                        <Setter Target="BuildTile.(Grid.Column)" Value="0" />
+                        <Setter Target="BuildTile.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="FabTile.(Grid.Row)" Value="1" />
+                        <Setter Target="FabTile.(Grid.Column)" Value="2" />
+                        <Setter Target="FabTile.(Grid.ColumnSpan)" Value="2" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
+        <Grid Padding="24,24,24,32">
+            <StackPanel x:Name="ContentArea" MaxWidth="1120" Spacing="24">
+
+                <!-- 抬头：应用名、简介、版本和更新状态 -->
+                <Border Style="{StaticResource CardStyle}" Padding="24">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+                        <Image Source="ms-appx:///Assets/DreamUnrealManager.png" Width="64" Height="64"
+                               VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                             <TextBlock Text="Dream Unreal Manager" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock x:Name="CurrentVersionTextBlock" Style="{StaticResource CaptionTextBlockStyle}"
+                            <TextBlock Text="虚幻引擎的项目、引擎版本、插件构建和 Fab 资产，在这里一起管理。" TextWrapping="Wrap"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal"
-                                    Spacing="8" VerticalAlignment="Center">
-                            <Button x:Name="QuickLaunchButton" Click="QuickLaunchButton_OnClick" Style="{StaticResource AccentButtonStyle}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE8E5;" FontSize="16" />
-                                    <TextBlock Text="打开项目" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="QuickBuildingButton" Click="QuickBuildingButton_OnClick">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xF156;" FontSize="16" />
-                                    <TextBlock Text="开始构建" />
-                                </StackPanel>
-                            </Button>
+                            <TextBlock Margin="0,4,0,0" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}">
+                                <Run x:Name="CurrentVersionText" /><Run Text=" · " /><Run x:Name="UpdateStatusText" Text="正在检查更新…" />
+                            </TextBlock>
+                            <HyperlinkButton x:Name="NewVersionHyperLinkButton" Content="下载新版本" Padding="0" FontSize="12"
+                                             Visibility="Collapsed" />
                         </StackPanel>
                     </Grid>
+                </Border>
 
-                    <Border Height="260" CornerRadius="10" BorderThickness="1"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            Visibility="{x:Bind ViewModel.BackgroundSettings.ShowBackground, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <Border.Background>
-                            <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}" Stretch="UniformToFill" />
-                        </Border.Background>
-                    </Border>
-
-                    <Border Style="{StaticResource CardStyle}">
-                        <StackPanel Spacing="12">
-                            <TextBlock Text="我的收藏" Style="{StaticResource SubtitleTextBlockStyle}"
-                                       AutomationProperties.HeadingLevel="Level2" />
-                            <InfoBar x:Name="EmptyFavorites" IsOpen="True" IsClosable="False"
-                                     Message="收藏常用项目后，可以从这里直接打开。" />
-                            <ItemsControl ItemsSource="{x:Bind FavoritesProjects}"
-                                          ItemTemplate="{StaticResource FavoriteProjectTemplate}" />
-                        </StackPanel>
-                    </Border>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock x:Name="GithubVersionTextBlock" Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
-                                   Text="正在检查更新…" />
-                        <HyperlinkButton x:Name="NewVersionHyperLinkButton" Content="发现新版本" Visibility="Collapsed" />
-                    </StackPanel>
+                <!-- 常用功能：Tag 是要打开的页面 -->
+                <StackPanel Spacing="12">
+                    <TextBlock Text="常用功能" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                        <Button x:Name="ProjectsTile" Style="{StaticResource HomeTileButtonStyle}" Click="HomeTile_Click"
+                                Tag="DreamUnrealManager.ViewModels.LauncherViewModel">
+                            <StackPanel Spacing="10">
+                                <FontIcon Glyph="&#xE7FC;" FontSize="24" HorizontalAlignment="Left"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="项目" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="打开、启动和收藏 UE 项目" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="EnginesTile" Grid.Column="1" Style="{StaticResource HomeTileButtonStyle}" Click="HomeTile_Click"
+                                Tag="DreamUnrealManager.ViewModels.UnrealLauncherViewModel">
+                            <StackPanel Spacing="10">
+                                <FontIcon Glyph="&#xF158;" FontSize="24" HorizontalAlignment="Left"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="引擎" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="管理已安装的引擎版本" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BuildTile" Grid.Column="2" Style="{StaticResource HomeTileButtonStyle}" Click="HomeTile_Click"
+                                Tag="DreamUnrealManager.ViewModels.PluginsBuildViewModel">
+                            <StackPanel Spacing="10">
+                                <FontIcon Glyph="&#xEC7A;" FontSize="24" HorizontalAlignment="Left"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="构建" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="插件打包和引擎模块编译" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="FabTile" Grid.Column="3" Style="{StaticResource HomeTileButtonStyle}" Click="HomeTile_Click"
+                                Tag="DreamUnrealManager.ViewModels.FabViewModel">
+                            <StackPanel Spacing="10">
+                                <BitmapIcon UriSource="ms-appx:///Assets/Fab.png" Width="24" Height="24" HorizontalAlignment="Left"
+                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Fab" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="下载已购资产和领取限免" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                 </StackPanel>
-            </Grid>
-        </ScrollViewer>
-    </Grid>
+
+                <!-- 我的收藏 -->
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="我的收藏" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center"
+                                       AutomationProperties.HeadingLevel="Level2" />
+                            <HyperlinkButton Grid.Column="1" Content="全部项目" Click="HomeTile_Click"
+                                             Tag="DreamUnrealManager.ViewModels.LauncherViewModel" />
+                        </Grid>
+                        <StackPanel x:Name="EmptyFavorites" Spacing="4">
+                            <TextBlock Text="还没有收藏的项目" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="在「项目」页点项目上的星标收藏，之后可以在这里一键启动。" TextWrapping="Wrap"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{x:Bind FavoritesProjects}"
+                                      ItemTemplate="{StaticResource FavoriteProjectTemplate}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
 </Page>

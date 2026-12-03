@@ -72,8 +72,8 @@ public sealed partial class MainPage : Page
 
     private async Task CheckVersionAsync()
     {
-        CurrentVersionTextBlock.Text = $"当前版本: v{App.AppVersion}";
-        GithubVersionTextBlock.Text = "正在检查...";
+        CurrentVersionText.Text = $"当前版本 v{App.AppVersion}";
+        UpdateStatusText.Text = "正在检查更新…";
         NewVersionHyperLinkButton.Visibility = Visibility.Collapsed;
 
         var result = await _versionCheck.CheckAsync();
@@ -81,7 +81,7 @@ public sealed partial class MainPage : Page
         switch (result.Status)
         {
             case UpdateCheckStatus.UpdateAvailable:
-                GithubVersionTextBlock.Text = $"最新版本: v{result.LatestVersion}";
+                UpdateStatusText.Text = $"有新版本 v{result.LatestVersion}";
                 NewVersionHyperLinkButton.Visibility = Visibility.Visible;
                 if (!string.IsNullOrWhiteSpace(result.ReleaseUrl))
                 {
@@ -91,29 +91,26 @@ public sealed partial class MainPage : Page
                 break;
 
             case UpdateCheckStatus.UpToDate:
-                GithubVersionTextBlock.Text = "已是最新版本";
+                UpdateStatusText.Text = "已是最新版本";
                 break;
 
             case UpdateCheckStatus.Ahead:
                 // 本地开发构建比已发布版本新，属正常情况，不该提示“有更新”。
-                GithubVersionTextBlock.Text = $"本机版本领先于已发布版本 (v{result.LatestVersion})";
+                UpdateStatusText.Text = $"本机版本领先于已发布版本 (v{result.LatestVersion})";
                 break;
 
             default:
                 // 关键：检查失败绝不能走到“发现新版本”分支。
-                GithubVersionTextBlock.Text = $"检查更新失败: {result.Error}";
+                UpdateStatusText.Text = $"检查更新失败: {result.Error}";
                 break;
         }
     }
 
-    private void QuickBuildingButton_OnClick(object sender, RoutedEventArgs e)
+    // 常用功能磁贴和「全部项目」的 Tag 是目标页面的 ViewModel 全名
+    private void HomeTile_Click(object sender, RoutedEventArgs e)
     {
-        App.GetService<INavigationService>().NavigateTo(typeof(PluginsBuildViewModel).FullName!);
-    }
-
-    private void QuickLaunchButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        App.GetService<INavigationService>().NavigateTo(typeof(LauncherViewModel).FullName!);
+        if (sender is FrameworkElement { Tag: string page })
+            App.GetService<INavigationService>().NavigateTo(page);
     }
 
     private async void LoadFavoriteProjects()
@@ -130,7 +127,7 @@ public sealed partial class MainPage : Page
         {
             FavoritesProjects.Add(project);
         }
-        EmptyFavorites.IsOpen = FavoritesProjects.Count == 0;
+        EmptyFavorites.Visibility = FavoritesProjects.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void QuickLaunchFavoriteProject_Click(object sender, RoutedEventArgs e)

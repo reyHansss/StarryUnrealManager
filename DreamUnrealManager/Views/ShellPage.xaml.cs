@@ -1,13 +1,11 @@
-﻿using DreamUnrealManager.Contracts.Services;
-using DreamUnrealManager.Helpers;
+﻿using DreamUnrealManager.Helpers;
 using DreamUnrealManager.Services;
 using DreamUnrealManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI;
-using Windows.System;
+using Windows.Foundation;
 
 namespace DreamUnrealManager.Views;
 
@@ -39,46 +37,20 @@ public sealed partial class ShellPage : Page
     private void OnLoaded(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
         TitleBarHelper.UpdateTitleBar(ActualTheme);
-        KeyboardAccelerators.Add(BuildKeyboardAccelerator(VirtualKey.Left, VirtualKeyModifiers.Menu));
-        KeyboardAccelerators.Add(BuildKeyboardAccelerator(VirtualKey.GoBack));
     }
 
     private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
     {
-        App.AppTitlebar = AppTitleBarText as UIElement;
+        App.AppTitlebar = AppTitleBar;
     }
 
-    private void NavigationViewControl_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
+    // 内容区的清晰壁纸只露在顶栏下方、侧栏右侧，外面一圈留给玻璃
+    private void ShellRoot_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        AppTitleBar.Margin = new Thickness()
+        var inset = NavigationViewControl.CompactPaneLength;
+        ContentWallpaper.Clip = new RectangleGeometry
         {
-            Left = sender.CompactPaneLength * (sender.DisplayMode == NavigationViewDisplayMode.Minimal ? 2 : 1),
-            Top = 0,
-            Right = 0,
-            Bottom = 0
+            Rect = new Rect(inset, inset, Math.Max(0, e.NewSize.Width - inset), Math.Max(0, e.NewSize.Height - inset))
         };
-    }
-
-    private static KeyboardAccelerator BuildKeyboardAccelerator(VirtualKey key, VirtualKeyModifiers? modifiers = null)
-    {
-        var keyboardAccelerator = new KeyboardAccelerator() { Key = key };
-
-        if (modifiers.HasValue)
-        {
-            keyboardAccelerator.Modifiers = modifiers.Value;
-        }
-
-        keyboardAccelerator.Invoked += OnKeyboardAcceleratorInvoked;
-
-        return keyboardAccelerator;
-    }
-
-    private static void OnKeyboardAcceleratorInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        var navigationService = App.GetService<INavigationService>();
-
-        var result = navigationService.GoBack();
-
-        args.Handled = result;
     }
 }

@@ -10,20 +10,27 @@
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
+                    <AcrylicBrush x:Key="ChromeAcrylicBrush" TintColor="#202020" TintOpacity="0.6"
+                                  TintLuminosityOpacity="0.85" FallbackColor="#202020" />
                     <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
                     <x:Double x:Key="WallpaperThemeOpacity">1</x:Double>
-                    <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="SolidBackgroundFillColorBaseBrush" />
-                    <StaticResource x:Key="NavigationViewExpandedPaneBackground" ResourceKey="SolidBackgroundFillColorBaseBrush" />
+                    <!-- 收起的紧凑侧栏用 Expanded 这一项，透明后露出整窗玻璃；展开浮层用 Default -->
+                    <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="ChromeAcrylicBrush" />
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
+                    <AcrylicBrush x:Key="ChromeAcrylicBrush" TintColor="#F3F3F3" TintOpacity="0.6"
+                                  TintLuminosityOpacity="0.85" FallbackColor="#F3F3F3" />
                     <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
                     <x:Double x:Key="WallpaperThemeOpacity">1</x:Double>
-                    <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="SolidBackgroundFillColorBaseBrush" />
-                    <StaticResource x:Key="NavigationViewExpandedPaneBackground" ResourceKey="SolidBackgroundFillColorBaseBrush" />
+                    <!-- 收起的紧凑侧栏用 Expanded 这一项，透明后露出整窗玻璃；展开浮层用 Default -->
+                    <StaticResource x:Key="NavigationViewDefaultPaneBackground" ResourceKey="ChromeAcrylicBrush" />
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="ChromeAcrylicBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <Thickness x:Key="NavigationViewBorderThickness">1</Thickness>
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">1,1,0,0</Thickness>
                     <x:Double x:Key="WallpaperThemeOpacity">0</x:Double>
@@ -34,7 +41,7 @@
         </ResourceDictionary>
     </Page.Resources>
 
-    <Grid>
+    <Grid SizeChanged="ShellRoot_SizeChanged">
         <Grid IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
             <Grid.Background>
                 <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}"
@@ -42,43 +49,44 @@
                             Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
             </Grid.Background>
         </Grid>
-        <Border Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
-                Height="{Binding ElementName=NavigationViewControl, Path=CompactPaneLength}"
-                VerticalAlignment="Top"
-                IsHitTestVisible="False" />
+        <!-- 顶栏和侧栏是整窗的一层磨砂玻璃，透出模糊的壁纸，没有拼缝 -->
+        <Border Background="{ThemeResource ChromeAcrylicBrush}" IsHitTestVisible="False" />
+        <!-- 内容区再铺一张位置相同的壁纸，裁到顶栏下方、侧栏右侧，保持清晰 -->
+        <Grid x:Name="ContentWallpaper" IsHitTestVisible="False" Opacity="{ThemeResource WallpaperThemeOpacity}">
+            <Grid.Background>
+                <ImageBrush ImageSource="{x:Bind ViewModel.BackgroundSettings.Wallpaper, Mode=OneWay}"
+                            Stretch="UniformToFill"
+                            Opacity="{x:Bind ViewModel.BackgroundSettings.BackgroundOpacity, Mode=OneWay}" />
+            </Grid.Background>
+        </Grid>
+        <!-- 左边 48 留给汉堡按钮，拖动区域不挡它 -->
         <Grid x:Name="AppTitleBar"
+              Margin="48,0,0,0"
               Canvas.ZIndex="1"
               Height="{Binding ElementName=NavigationViewControl, Path=CompactPaneLength}"
               IsHitTestVisible="True"
               VerticalAlignment="Top">
             <Image Source="/Assets/WindowIcon.ico"
+                   Margin="8,0,0,0"
                    HorizontalAlignment="Left"
                    VerticalAlignment="Center"
                    Width="16"
                    Height="16" />
-            <TextBlock x:Name="AppTitleBarText"
-                       VerticalAlignment="Center"
-                       TextWrapping="NoWrap"
-                       Style="{StaticResource CaptionTextBlockStyle}"
-                       Text="Dream Unreal Launcher"
-                       Margin="28,0,0,0" />
         </Grid>
         <NavigationView
             x:Name="NavigationViewControl"
             Canvas.ZIndex="0"
-            IsBackButtonVisible="Visible"
-            IsBackEnabled="{x:Bind ViewModel.IsBackEnabled, Mode=OneWay}"
+            IsBackButtonVisible="Collapsed"
             SelectedItem="{x:Bind ViewModel.Selected, Mode=OneWay}"
             IsSettingsVisible="True"
             ExpandedModeThresholdWidth="1280"
             AlwaysShowHeader="False"
-            PaneDisplayMode="LeftCompact"
-            DisplayModeChanged="NavigationViewControl_DisplayModeChanged">
+            PaneDisplayMode="LeftCompact">
             <NavigationView.MenuItems>
 
                 <NavigationViewItem x:Uid="Shell_Main" helpers:NavigationHelper.NavigateTo="DreamUnrealManager.ViewModels.MainViewModel">
                     <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEA8A;" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE80F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
@@ -86,7 +94,7 @@
                     x:Uid="Shell_Launcher"
                     helpers:NavigationHelper.NavigateTo="DreamUnrealManager.ViewModels.LauncherViewModel">
                     <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9A4;" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7FC;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
@@ -94,7 +102,7 @@
                                     x:Uid="Shell_UnrealLauncher"
                                     helpers:NavigationHelper.NavigateTo="DreamUnrealManager.ViewModels.UnrealLauncherViewModel">
                     <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8A9;" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF158;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
@@ -102,7 +110,7 @@
                                     x:Uid="Shell_PluginsBuild"
                                     helpers:NavigationHelper.NavigateTo="DreamUnrealManager.ViewModels.PluginsBuildViewModel">
                     <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF156;" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEC7A;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
@@ -110,7 +118,7 @@
                                     x:Uid="Shell_FabCompliance"
                                     helpers:NavigationHelper.NavigateTo="DreamUnrealManager.ViewModels.FabComplianceViewModel">
                     <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9D5;" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEA18;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
@@ -118,7 +126,7 @@
                                     x:Uid="Shell_UnrealHorde"
                                     helpers:NavigationHelper.NavigateTo="DreamUnrealManager.ViewModels.UnrealHordeViewModel">
                     <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9F9;" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF22C;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
