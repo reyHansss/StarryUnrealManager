@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Web;
 using DreamUnrealManager.Services;
+using DreamUnrealManager.ViewModels;
 using FabManifestFixture;
 
 namespace DreamUnrealManager.Tests;
@@ -21,8 +22,13 @@ public sealed class FabDownloadTests(FabHttpsFixture fixture) : IClassFixture<Fa
         var session = new FabSession();
         var (token, expires) = await fixture.SignInAsync();
         session.SignIn(token, expires);
-        var asset = Assert.Single(await fixture.Download.GetLibraryAsync(session.AccessToken!, default));
-        Assert.Equal(FixtureServer.Sample, asset.Id);
+        var assets = await fixture.Download.GetLibraryAsync(session.AccessToken!, default);
+        Assert.Equal(7, assets.Length);
+        var cards = assets.Select(asset => new FabLibraryCard(asset)).ToArray();
+        Assert.Single(cards.Where(card => card.Matches("MESH")));
+        Assert.Single(cards.Where(card => card.Matches("合成纹理")));
+        Assert.Empty(cards.Where(card => card.Matches("missing asset")));
+        var asset = Assert.Single(assets.Where(asset => asset.Id == FixtureServer.Sample));
         Assert.Equal(new[] { "5.4", "5.5" }, await fixture.Download.GetVersionsAsync(asset.Id, session.AccessToken!, default));
         var result = await fixture.Download.DownloadAsync(asset.Id, "5.5", session.AccessToken!, _folder, null, default);
         Assert.True(result.CleanupSucceeded);

@@ -15,6 +15,9 @@ public sealed partial class FabPage : Page
 {
     private readonly FabEndpoints? _endpoints = FabConnection.Endpoints;
     private FabDownloadService? _download;
+    private FabLibraryCard[]? _library;
+    private FabLibraryCard? _selectedCard;
+    private int _visibleCount;
     private CancellationTokenSource? _operation;
     private string? _folder;
     private string? _output;
@@ -30,8 +33,16 @@ public sealed partial class FabPage : Page
             ServiceLabel.Text = _endpoints is null
                 ? "此版本的下载清单服务或 OAuth 尚未配置。"
                 : $"清单服务 {_endpoints.Manifest.Authority}  ·  OAuth {_endpoints.Authorize.Authority}";
-            Status.Text = _endpoints is null ? "下载服务不可用。"
-                : FabConnection.Session.AccessToken is null ? "请登录下载服务。" : "已登录，可刷新授权资产库。";
+            if (_operation is null)
+            {
+                if (FabConnection.Session.AccessToken is null)
+                {
+                    ClearLibrary();
+                    Status.Text = _endpoints is null ? "下载服务不可用。" : "请登录下载服务。";
+                }
+                else if (_library is null)
+                    Status.Text = "已登录，可刷新授权资产库。";
+            }
             UpdateControls();
         };
         Unloaded += (_, _) =>
@@ -93,31 +104,55 @@ public sealed partial class FabPage : Page
         _download ??= new FabDownloadService(_endpoints!.Manifest, FabConnection.Client);
         var assets = await _download.GetLibraryAsync(RequireAccess(), token);
         token.ThrowIfCancellationRequested();
-        AssetPicker.ItemsSource = assets;
-        Status.Text = assets.Length == 0 ? "当前账号的授权资产库为空。" : $"可下载的资产共 {assets.Length} 项。请选择资产。";
+        _library = assets.Select(asset => new FabLibraryCard(asset)).ToArray();
+        ApplyAssetSearch();
+        Status.Text = assets.Length == 0 ? "当前账号的授权资产库为空。" : "选择资产后查看可下载的 UE 版本。";
     }
 
-    private async void Asset_Changed(object sender, SelectionChangedEventArgs e)
+    private void Search_Changed(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e) => ApplyAssetSearch();
+
+    private void ApplyAssetSearch()
     {
-        if (VersionPicker is null || _operation is not null || _download is null)
+        if (AssetRepeater is null)
             return;
-        VersionPicker.ItemsSource = null;
-        if (AssetPicker.SelectedItem is not FabAsset asset)
+        var query = AssetSearch.Text.Trim();
+        var visible = (_library ?? []).Where(card => card.Matches(query)).ToArray();
+        if (_selectedCard is { } selected && !visible.Contains(selected))
         {
-            UpdateControls();
+            selected.IsExpanded = false;
+            _selectedCard = null;
+        }
+        _visibleCount = visible.Length;
+        AssetRepeater.ItemsSource = visible;
+        ResultCount.Text = $"{_visibleCount} / {_library?.Length ?? 0} 项";
+        LibraryScroll.ChangeView(null, 0, null, true);
+        UpdateControls();
+    }
+
+    private async void Asset_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operation is not null || _download is null || sender is not FrameworkElement { DataContext: FabLibraryCard card })
+            return;
+        if (_selectedCard is { } previous)
+            previous.IsExpanded = false;
+        if (ReferenceEquals(_selectedCard, card))
+        {
+            _selectedCard = null;
             return;
         }
+        _selectedCard = card;
+        card.SelectedVersion = null;
+        card.Versions = [];
+        card.IsExpanded = true;
         await RunAsync("正在读取可下载的 UE 版本…", async token =>
         {
-            var versions = await _download.GetVersionsAsync(asset.Id, RequireAccess(), token);
+            var versions = await _download.GetVersionsAsync(card.Id, RequireAccess(), token);
             token.ThrowIfCancellationRequested();
-            VersionPicker.ItemsSource = versions;
-            VersionPicker.SelectedIndex = versions.Length == 1 ? 0 : -1;
+            card.Versions = versions;
+            card.SelectedVersion = versions.Length == 1 ? versions[0] : null;
             Status.Text = versions.Length == 0 ? "这个资产没有可下载的 UE 版本。" : "请选择 UE 版本。";
         });
     }
-
-    private void Version_Changed(object sender, SelectionChangedEventArgs e) => UpdateControls();
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e) =>
         App.GetService<INavigationService>().NavigateTo(typeof(SettingsViewModel).FullName!);
@@ -133,10 +168,12 @@ public sealed partial class FabPage : Page
     {
         ReadDownloadFolder();
         UpdateControls();
-        if (_download is not { } download || _folder is not { } folder || AssetPicker.SelectedItem is not FabAsset asset
-            || VersionPicker.SelectedItem is not string version)
+        if (_operation is not null || _download is not { } download || _folder is not { } folder
+            || sender is not FrameworkElement { DataContext: FabLibraryCard card } || !ReferenceEquals(_selectedCard, card)
+            || !card.CanDownload || card.SelectedVersion is not string version)
             return;
         _output = null;
+        DownloadProgress.Visibility = Visibility.Visible;
         DownloadProgress.Value = 0;
         DownloadProgress.IsIndeterminate = true;
         await RunAsync("正在读取版本清单…", async token =>
@@ -151,7 +188,7 @@ public sealed partial class FabPage : Page
                     : $"正在下载并校验 {ByteSizeFormatter.Format(update.Received)} / {ByteSizeFormatter.Format(update.Total)}";
             });
             var access = RequireAccess();
-            var output = await Task.Run(() => download.DownloadAsync(asset.Id, version, access, folder, progress, token), token);
+            var output = await Task.Run(() => download.DownloadAsync(card.Id, version, access, folder, progress, token), token);
             _output = output.Path;
             DownloadProgress.Value = 100;
             Status.Text = (output.CleanupSucceeded ? "已保存 " : "已保存，暂存目录清理失败。输出 ") + output.Path;
@@ -211,7 +248,10 @@ public sealed partial class FabPage : Page
             _operation = null;
             DownloadProgress.IsIndeterminate = false;
             if (_output is null)
+            {
                 DownloadProgress.Value = 0;
+                DownloadProgress.Visibility = Visibility.Collapsed;
+            }
             UpdateControls();
         }
     }
@@ -221,8 +261,8 @@ public sealed partial class FabPage : Page
 
     private void ClearLibrary()
     {
-        AssetPicker.ItemsSource = null;
-        VersionPicker.ItemsSource = null;
+        _library = null;
+        ApplyAssetSearch();
     }
 
     private void UpdateControls()
@@ -231,15 +271,41 @@ public sealed partial class FabPage : Page
             return;
         var idle = _operation is null;
         var signedIn = FabConnection.Session.AccessToken is not null;
+        if (!signedIn && _library is not null)
+        {
+            Status.Text = "下载会话已过期，请重新登录。";
+            ClearLibrary();
+            return;
+        }
         var ready = idle && signedIn && _endpoints is not null;
+        AccountLabel.Text = signedIn ? "已登录" : "未登录";
+        LoginButton.Visibility = signedIn ? Visibility.Collapsed : Visibility.Visible;
+        LogoutButton.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
         LoginButton.IsEnabled = idle && !signedIn && _endpoints is not null;
         LogoutButton.IsEnabled = signedIn;
         RefreshButton.IsEnabled = ready;
-        AssetPicker.IsEnabled = ready;
-        VersionPicker.IsEnabled = ready && AssetPicker.SelectedItem is FabAsset;
+        AssetSearch.IsEnabled = ready && _library is { Length: > 0 };
+        foreach (var card in _library ?? [])
+        {
+            card.IsEnabled = ready;
+            card.HasFolder = _folder is not null;
+        }
+
+        var loading = !idle && _library is null && !_signedOut && _operation is { IsCancellationRequested: false };
+        EmptyState.Visibility = _visibleCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyIcon.Visibility = loading ? Visibility.Collapsed : Visibility.Visible;
+        LibraryLoading.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
+        LibraryLoading.IsActive = loading;
+        EmptyMessage.Text = _endpoints is null ? "下载服务尚未配置"
+            : loading ? signedIn ? "正在读取授权资产库…" : "正在等待浏览器授权…"
+            : !signedIn ? "登录后查看授权资产库"
+            : _library is null ? "请刷新授权资产库"
+            : _library.Length == 0 ? "授权资产库为空" : "没有匹配的资产";
+
         FolderButton.IsEnabled = idle;
-        DownloadButton.IsEnabled = ready && _folder is not null && VersionPicker.SelectedItem is string;
+        CancelButton.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
         CancelButton.IsEnabled = _operation is { IsCancellationRequested: false };
+        OpenButton.Visibility = idle && _output is not null ? Visibility.Visible : Visibility.Collapsed;
         OpenButton.IsEnabled = idle && _output is not null;
     }
 }

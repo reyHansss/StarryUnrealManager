@@ -65,7 +65,16 @@ public sealed class FixtureServer : IAsyncDisposable
         app.MapPost("/oauth/approve", (Delegate)ApproveAsync);
         app.MapPost("/oauth/token", (Delegate)ExchangeAsync);
         app.MapGet("/v1/assets", (HttpContext context) => Authorized(context)
-            ? Results.Json(new { assets = new[] { new { id = Sample, name = "合成资产 · Download sample" } } }) : Unauthorized());
+            ? Results.Json(new { assets = new[]
+            {
+                new { id = Sample, name = "合成资产 · Download sample" },
+                new { id = "mesh-sample", name = "合成网格 · Mesh sample" },
+                new { id = "texture-sample", name = "合成纹理 · Texture sample" },
+                new { id = "material-sample", name = "合成材质 · Material sample" },
+                new { id = "level-sample", name = "合成场景 · Level sample" },
+                new { id = "slow", name = "合成资产 · Slow download" },
+                new { id = "bad-hash", name = "合成资产 · Checksum error" }
+            } }) : Unauthorized());
         app.MapGet("/v1/assets/{assetId}/versions", (HttpContext context, string assetId) => Authorized(context)
             ? assetId switch
             {
