@@ -15,7 +15,7 @@
         <EnableMsixTooling>true</EnableMsixTooling>
         <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
         <WindowsPackageType>None</WindowsPackageType>
-        <Version>0.5.0</Version>
+        <Version>0.6.0</Version>
         <Title>Dream Unreal Manager</Title>
         <Company>64HzGames</Company>
         <Product>Dream Unreal Manager</Product>
@@ -23,7 +23,7 @@
         <Copyright>Copyright (C) Dream Moon. All Rights Reserved.</Copyright>
         <PackageProjectUrl>https://dmstudio.top</PackageProjectUrl>
         <PackageIcon>DreamUnrealManager.png</PackageIcon>
-        <RepositoryUrl>https://github.com/typedreammoon/dreamunrealmanager</RepositoryUrl>
+        <RepositoryUrl>https://github.com/reyHansss/StarrryUnrealManager</RepositoryUrl>
         <RepositoryType>git</RepositoryType>
         <!-- 关掉自动生成的 Main，改用 Program.cs：需要在建窗口之前做单实例重定向 -->
         <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>

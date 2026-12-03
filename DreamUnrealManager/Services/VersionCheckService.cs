@@ -17,9 +17,9 @@ namespace DreamUnrealManager.Services
     /// </summary>
     public sealed class VersionCheckService : IVersionCheckService
     {
-        private const string Owner = "TypeDreamMoon";
-        private const string Repo = "DreamUnrealManager";
-        private const string ReleasesPage = "https://github.com/TypeDreamMoon/DreamUnrealManager/releases/latest";
+        private const string Owner = "reyHansss";
+        private const string Repo = "StarrryUnrealManager";
+        private const string ReleasesPage = $"https://github.com/{Owner}/{Repo}/releases/latest";
 
         // 静态复用：每次检查都 new HttpClient 会耗尽 socket，且丢失连接池与 DNS 刷新。
         private static readonly HttpClient Client = CreateClient();

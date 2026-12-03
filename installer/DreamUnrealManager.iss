@@ -30,7 +30,7 @@
 
 #define AppName "Dream Unreal Manager"
 #define AppPublisher "64HzGames"
-#define AppUrl "https://github.com/TypeDreamMoon/DreamUnrealManager"
+#define AppUrl "https://github.com/reyHansss/StarrryUnrealManager"
 #define AppExeName "DreamUnrealManager.exe"
 
 [Setup]

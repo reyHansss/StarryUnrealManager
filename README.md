@@ -12,13 +12,13 @@
   <img src="https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 8" />
   <img src="https://img.shields.io/badge/WinUI-3-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="WinUI 3" />
   <img src="https://img.shields.io/badge/Windows-10%2F11-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-0.5.0-22C55E?style=for-the-badge" alt="Version 0.3.1" />
+  <img src="https://img.shields.io/badge/Version-0.6.0-22C55E?style=for-the-badge" alt="Version 0.6.0" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/TypeDreamMoon/DreamUnrealManager/actions/workflows/ci.yml"><img src="https://github.com/TypeDreamMoon/DreamUnrealManager/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/TypeDreamMoon/DreamUnrealManager/actions/workflows/release.yml"><img src="https://github.com/TypeDreamMoon/DreamUnrealManager/actions/workflows/release.yml/badge.svg" alt="Release" /></a>
-  <a href="https://github.com/TypeDreamMoon/DreamUnrealManager/releases/latest"><img src="https://img.shields.io/github/v/release/TypeDreamMoon/DreamUnrealManager?include_prereleases&label=latest" alt="Latest Release" /></a>
+  <a href="https://github.com/reyHansss/StarrryUnrealManager/actions/workflows/ci.yml"><img src="https://github.com/reyHansss/StarrryUnrealManager/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/reyHansss/StarrryUnrealManager/actions/workflows/release.yml"><img src="https://github.com/reyHansss/StarrryUnrealManager/actions/workflows/release.yml/badge.svg" alt="Release" /></a>
+  <a href="https://github.com/reyHansss/StarrryUnrealManager/releases/latest"><img src="https://img.shields.io/github/v/release/reyHansss/StarrryUnrealManager?include_prereleases&label=latest" alt="Latest Release" /></a>
 </p>
 
 ---
