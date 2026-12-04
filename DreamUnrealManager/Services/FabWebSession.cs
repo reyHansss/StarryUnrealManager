@@ -10,8 +10,10 @@ internal static class FabWebSession
 {
     internal const string FabHome = "https://www.fab.com/";
     private static readonly SemaphoreSlim AuthGate = new(1, 1);
+    private static readonly SemaphoreSlim FabGate = new(1, 1);
     private static Task<CoreWebView2Environment>? _environment;
     private static CoreWebView2Controller? _auth;
+    private static CoreWebView2Controller? _fab;
 
     // Epic's own login page; after a successful login it returns to the redirect document that carries the code.
     internal static Uri LoginUri =>
@@ -96,6 +98,73 @@ internal static class FabWebSession
         return value.ValueKind == JsonValueKind.String ? value.GetString()! : "unavailable";
     }
 
+    // After Epic's own login page, a visible Fab sign-in has to land back on Fab; on Epic's login page it needs the user.
+    internal static async Task<bool> SignInToFabAndWaitAsync(CoreWebView2 web, CancellationToken token)
+    {
+        var landed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Completed(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
+        {
+            if (!Uri.TryCreate(sender.Source, UriKind.Absolute, out var source))
+                return;
+            if (source.Host == "www.fab.com" && !source.AbsolutePath.StartsWith("/social/", StringComparison.Ordinal))
+                landed.TrySetResult(true);
+            else if (source.Host == "www.epicgames.com" && source.AbsolutePath.StartsWith("/id/login", StringComparison.Ordinal))
+                landed.TrySetResult(false);
+        }
+        // The sign-in form lives in Fab's header; the home page always has one.
+        if (await web.ExecuteScriptAsync("!!document.querySelector('form[action=\"/social/login/epic/\"]')") != "true"
+            && !await NavigateAsync(web, new Uri(FabHome), TimeSpan.FromSeconds(45), token))
+            return false;
+        web.NavigationCompleted += Completed;
+        try
+        {
+            return await SignInToFabAsync(web) switch
+            {
+                "signed-in" => true,
+                "submitted" => await landed.Task.WaitAsync(TimeSpan.FromSeconds(30), token),
+                _ => false
+            };
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+        finally
+        {
+            web.NavigationCompleted -= Completed;
+        }
+    }
+
+    // The one-click claim works in its own hidden fab.com page, one run at a time.
+    internal static async Task<FabWebPage> OpenFabPageAsync(Uri address, CancellationToken token)
+    {
+        await FabGate.WaitAsync(token);
+        try
+        {
+            var page = new FabWebPage((_fab ??= await CreateHiddenAsync()).CoreWebView2, FabGate);
+            if (!await page.NavigateAsync(address, token))
+                throw new FabFailure("无法打开 Fab 网页，请检查网络后重试。");
+            return page;
+        }
+        catch
+        {
+            FabGate.Release();
+            throw;
+        }
+    }
+
+    // The current limited-time free list, read with the promotion region parser once Fab's page has rendered it.
+    internal static async Task<FabPromotion?> ReadPromotionAsync(CoreWebView2 web, CancellationToken token)
+    {
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            if (FabPromotion.Parse(await web.ExecuteScriptAsync(FabPromotion.Script(FabPromotion.Path)), DateTimeOffset.UtcNow) is { } promotion)
+                return promotion;
+            await Task.Delay(500, token);
+        }
+        return null;
+    }
+
     // Signing out of the download account also signs the shared profile out of Epic and Fab; otherwise the next visit
     // would connect again straight away.
     internal static async Task SignOutAsync()
@@ -151,5 +220,76 @@ internal static class FabWebSession
             web.NavigationStarting -= Starting;
             web.NavigationCompleted -= Completed;
         }
+    }
+}
+
+// A hidden www.fab.com page that sends the claim's requests with fetch() inside the page.
+internal sealed class FabWebPage(CoreWebView2 web, SemaphoreSlim gate) : IFabWebApi, IDisposable
+{
+    private const int MaxBody = 4 * 1024 * 1024;
+    private const string FetchScript = """
+        (async (method, path, form, csrf) => {
+            if (location.origin !== 'https://www.fab.com') return { status: 0 };
+            const headers = { accept: 'application/json, text/plain, */*' };
+            if (csrf) {
+                const token = document.cookie.split('; ').find(item => item.startsWith('fab_csrftoken='))?.slice(14) ?? '';
+                headers['x-csrftoken'] = decodeURIComponent(token);
+                headers['x-requested-with'] = 'XMLHttpRequest';
+            }
+            const init = { method, headers, credentials: 'include' };
+            if (form) {
+                init.body = new FormData();
+                for (const [key, value] of Object.entries(form)) init.body.set(key, value);
+            }
+            const response = await fetch(path, init);
+            const body = response.status === 204 ? '' : await response.text();
+            return { status: response.status, retryAfter: response.headers.get('Retry-After'), body: body.length > 4194304 ? null : body };
+        })
+        """;
+    private int _disposed;
+
+    internal CoreWebView2 Web => web;
+
+    internal Task<bool> NavigateAsync(Uri address, CancellationToken token) =>
+        FabWebSession.NavigateAsync(web, address, TimeSpan.FromSeconds(45), token);
+
+    public async Task<FabWebResponse> SendAsync(string method, string path, IReadOnlyDictionary<string, string>? form, bool csrf,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var call = $"{FetchScript.Trim()}({JsonSerializer.Serialize(method)}, {JsonSerializer.Serialize(path)}, " +
+            $"{JsonSerializer.Serialize(form)}, {(csrf ? "true" : "false")})";
+        JsonElement value;
+        try
+        {
+            value = await FabWebSession.EvaluateAsync(web, call).WaitAsync(TimeSpan.FromSeconds(60), token);
+        }
+        catch (TimeoutException)
+        {
+            throw new FabFailure("Fab 网页请求超时，请检查网络后重试。");
+        }
+        if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("status", out var status) || !status.TryGetInt32(out var code) || code == 0)
+            throw new FabFailure("Fab 网页已经离开 fab.com，请重试。");
+        // The page drops bodies over the limit instead of passing them back.
+        if (!value.TryGetProperty("body", out var text) || text.ValueKind != JsonValueKind.String || text.GetString()!.Length > MaxBody)
+            throw new FabFailure("Fab 返回的内容过大或无法识别。");
+        var body = text.GetString()!;
+        TimeSpan? retryAfter = null;
+        if (value.TryGetProperty("retryAfter", out var retry) && retry.ValueKind == JsonValueKind.String)
+        {
+            var header = retry.GetString()!.Trim();
+            if (int.TryParse(header, out var seconds) && seconds >= 0)
+                retryAfter = TimeSpan.FromSeconds(seconds);
+            else if (DateTimeOffset.TryParse(header, System.Globalization.CultureInfo.InvariantCulture,
+                         System.Globalization.DateTimeStyles.AssumeUniversal, out var date))
+                retryAfter = date > DateTimeOffset.UtcNow ? date - DateTimeOffset.UtcNow : TimeSpan.Zero;
+        }
+        return new FabWebResponse(code, body, retryAfter);
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            gate.Release();
     }
 }

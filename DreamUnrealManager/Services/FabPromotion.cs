@@ -4,34 +4,12 @@ using System.Text.RegularExpressions;
 
 namespace DreamUnrealManager.Services;
 
-internal enum FabPromotionPage { Unknown, Blocked, SignedOut, Owned, DirectFree, ChooseLicense, Discount, Paid, Submitted }
-internal enum FabPromotionResult { Pending, AlreadyOwned, Added, Failed }
-
-internal sealed class FabPromotionItem(Guid id, string name)
+internal sealed record FabPromotionItem(Guid Id, string Name)
 {
-    private bool _wasAvailable;
-    internal Guid Id { get; } = id;
-    internal string Name { get; } = name;
     internal string Path => $"/listings/{Id:D}";
-    internal FabPromotionResult Result { get; private set; }
-    internal bool Done => Result is FabPromotionResult.AlreadyOwned or FabPromotionResult.Added;
-
-    internal bool Observe(FabPromotionPage page, bool confirmed, HashSet<Guid> attempted)
-    {
-        if (Done)
-            return false;
-
-        _wasAvailable |= page is FabPromotionPage.DirectFree or FabPromotionPage.Discount or FabPromotionPage.ChooseLicense;
-        Result = page switch
-        {
-            FabPromotionPage.Owned => _wasAvailable ? FabPromotionResult.Added : FabPromotionResult.AlreadyOwned,
-            FabPromotionPage.Unknown or FabPromotionPage.Paid => FabPromotionResult.Failed,
-            _ => FabPromotionResult.Pending
-        };
-        return confirmed && page == FabPromotionPage.DirectFree && attempted.Add(Id);
-    }
 }
 
+// The current limited-time free listings, read from the promotion region of Fab's page.
 internal sealed record FabPromotion(DateTimeOffset Ends, FabPromotionItem[] Items)
 {
     private const int MaximumItems = 32;
@@ -50,22 +28,7 @@ internal sealed record FabPromotion(DateTimeOffset Ends, FabPromotionItem[] Item
     internal static bool Matches(string? url, string path) =>
         string.Equals(url, Url(path), StringComparison.Ordinal);
 
-    internal static string Script(string path, string? name = null, DateTimeOffset? clickUntil = null) =>
-        $"{DomScript.Value.TrimEnd()}({JsonSerializer.Serialize(path)}, {JsonSerializer.Serialize(name)}, " +
-        $"{clickUntil?.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture) ?? "null"})";
-
-    internal static FabPromotionPage ParseListing(string json) => json switch
-    {
-        "\"Blocked\"" => FabPromotionPage.Blocked,
-        "\"SignedOut\"" => FabPromotionPage.SignedOut,
-        "\"Owned\"" => FabPromotionPage.Owned,
-        "\"DirectFree\"" => FabPromotionPage.DirectFree,
-        "\"ChooseLicense\"" => FabPromotionPage.ChooseLicense,
-        "\"Discount\"" => FabPromotionPage.Discount,
-        "\"Paid\"" => FabPromotionPage.Paid,
-        "\"Submitted\"" => FabPromotionPage.Submitted,
-        _ => FabPromotionPage.Unknown
-    };
+    internal static string Script(string path) => $"{DomScript.Value.TrimEnd()}({JsonSerializer.Serialize(path)})";
 
     internal static FabPromotion? Parse(string json, DateTimeOffset now)
     {

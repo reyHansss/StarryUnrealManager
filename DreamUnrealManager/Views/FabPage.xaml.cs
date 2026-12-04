@@ -10,16 +10,16 @@ namespace DreamUnrealManager.Views;
 
 public sealed partial class FabPage : Page
 {
-    // Downloads keep running on other pages; the shell marks the Fab item while any of them is active.
+    // Downloads and the one-click claim keep running on other pages; the shell marks the Fab item meanwhile.
     public static event Action<bool>? ActivityChanged;
     private Task? _webReady;
+    private bool _openHome = true;
 
     public FabPage()
     {
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         Loaded += Page_Loaded;
-        Unloaded += (_, _) => _promotionOperation?.Cancel();
     }
 
     private async void Page_Loaded(object sender, RoutedEventArgs e)
@@ -34,27 +34,35 @@ public sealed partial class FabPage : Page
         var compact = e.NewSize.Width < 640;
         LibraryTab.Content = compact ? null : "资产库";
         WebTab.Content = compact ? null : "网页";
+        // The claim's buttons move under its text, so the counts keep the full width.
+        Grid.SetRow(ClaimActions, compact ? 1 : 0);
+        Grid.SetColumn(ClaimActions, compact ? 1 : 2);
+        ClaimActions.Margin = new Thickness(0, compact ? 8 : 0, 0, 0);
     }
 
     private void SectionSwitch_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // The switch reports its first selection while the page is still being built.
         if (WebSection is not null)
-            ShowSection(SectionSwitch.SelectedIndex == 1);
+            ShowSection(SectionSwitch.SelectedIndex == 1, _openHome);
     }
 
-    private void ShowSection(bool web)
+    // A caller that opens its own address next skips loading the Fab home first.
+    private void ShowSection(bool web, bool openHome = true)
     {
         if (SectionSwitch.SelectedIndex != (web ? 1 : 0))
         {
+            // The switch calls back into this method with the new selection.
+            _openHome = openHome;
             SectionSwitch.SelectedIndex = web ? 1 : 0;
+            _openHome = true;
             return;
         }
         LibraryToolbar.Visibility = web ? Visibility.Collapsed : Visibility.Visible;
         WebSection.Visibility = web ? Visibility.Visible : Visibility.Collapsed;
         UpdateFolderNotice();
         UpdateLibraryView();
-        if (web)
+        if (web && openHome)
             _ = OpenWebAsync(null);
     }
 
@@ -153,5 +161,5 @@ public sealed partial class FabPage : Page
         _ => "Fab 操作没有完成，请检查网络后重试。"
     };
 
-    private void UpdateActivity() => ActivityChanged?.Invoke(_jobs.Count > 0);
+    private void UpdateActivity() => ActivityChanged?.Invoke(_jobs.Count > 0 || _claimCancel is not null);
 }

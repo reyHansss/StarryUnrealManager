@@ -5,11 +5,27 @@
     xmlns:helpers="using:DreamUnrealManager.Helpers"
     xmlns:views="using:DreamUnrealManager.Views"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
-    helpers:PageHeader.Subtitle="资产库、下载和 Fab 网页">
+    helpers:PageHeader.Subtitle="资产库、一键入库和 Fab 网页">
 
     <Page.Resources>
         <DataTemplate x:Key="CardRowTemplate" x:DataType="views:FabCardRow">
             <views:FabCardRowPanel Row="{x:Bind}" />
+        </DataTemplate>
+        <DataTemplate x:Key="ClaimRowTemplate" x:DataType="views:FabClaimRow">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" MinHeight="36">
+                <Grid VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{x:Bind IsAdded}" />
+                    <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="{x:Bind NeedsWeb}" />
+                    <FontIcon Glyph="&#xEA39;" FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind IsFailed}" />
+                </Grid>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <TextBlock Text="{x:Bind Detail}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                </StackPanel>
+                <HyperlinkButton Grid.Column="2" Content="在网页打开" Tag="{x:Bind Uid}" Click="ClaimOpen_Click" VerticalAlignment="Center"
+                                 Visibility="{x:Bind HasPage}" />
+            </Grid>
         </DataTemplate>
     </Page.Resources>
 
@@ -41,6 +57,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -61,7 +78,21 @@
                     <TextBlock x:Name="CountText" Grid.Column="2" VerticalAlignment="Center" Margin="4,0,0,0"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Grid>
-                <Grid x:Name="AccountArea" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0">
+                <!-- 一键入库：主按钮领当期限免，下拉可选全部免费 -->
+                <SplitButton x:Name="ClaimButton" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Click="ClaimButton_Click"
+                             ToolTipService.ToolTip="把当期限免商品加入资产库" AutomationProperties.Name="一键入库">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE719;" FontSize="16" />
+                        <TextBlock x:Name="ClaimButtonText" Text="一键入库" />
+                    </StackPanel>
+                    <SplitButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Text="当期限免" Click="ClaimLimited_Click" />
+                            <MenuFlyoutItem Text="全部免费（UE 和 Quixel）" Click="ClaimAll_Click" />
+                        </MenuFlyout>
+                    </SplitButton.Flyout>
+                </SplitButton>
+                <Grid x:Name="AccountArea" Grid.Column="3" VerticalAlignment="Center">
                     <DropDownButton x:Name="AccountButton" Visibility="Collapsed" AutomationProperties.Name="Epic 账号">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE77B;" FontSize="16" />
@@ -89,7 +120,7 @@
                         <TextBlock Text="正在连接…" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Grid>
-                <Button x:Name="RefreshButton" Grid.Column="3" Width="36" Height="32" Padding="0" VerticalAlignment="Center"
+                <Button x:Name="RefreshButton" Grid.Column="4" Width="36" Height="32" Padding="0" VerticalAlignment="Center"
                         Click="Refresh_Click" ToolTipService.ToolTip="刷新资产库" AutomationProperties.Name="刷新资产库">
                     <Grid>
                         <FontIcon x:Name="RefreshIcon" Glyph="&#xE72C;" FontSize="16" />
@@ -101,6 +132,33 @@
 
         <!-- 页内提示：缺下载目录、读取失败、网页登录 -->
         <StackPanel x:Name="Notices" Grid.Row="1" Margin="24,12,24,0" Spacing="8">
+            <!-- 一键入库的进度和结果，入库在后台跑，切页不中断 -->
+            <Border x:Name="ClaimPanel" Style="{StaticResource CardStyle}" Padding="16,12" Visibility="Collapsed">
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                        <Grid Width="20" Height="20" VerticalAlignment="Center">
+                            <ProgressRing x:Name="ClaimRing" Width="20" Height="20" IsActive="False" />
+                            <FontIcon x:Name="ClaimDoneIcon" Glyph="&#xE73E;" FontSize="18" Visibility="Collapsed"
+                                      Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                        </Grid>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock x:Name="ClaimTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="ClaimCounts" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel x:Name="ClaimActions" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button x:Name="ClaimStopButton" Content="停止" Click="ClaimStop_Click" />
+                            <ToggleButton x:Name="ClaimResultsButton" Content="查看结果" Click="ClaimResults_Click" />
+                            <Button x:Name="ClaimCloseButton" Style="{StaticResource SubtleButtonStyle}" Width="32" Height="32" Padding="0"
+                                    Click="ClaimClose_Click" ToolTipService.ToolTip="关闭" AutomationProperties.Name="关闭入库结果">
+                                <FontIcon Glyph="&#xE711;" FontSize="12" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <ListView x:Name="ClaimResults" MaxHeight="240" SelectionMode="None" Visibility="Collapsed"
+                              ItemTemplate="{StaticResource ClaimRowTemplate}" AutomationProperties.Name="一键入库结果" />
+                </StackPanel>
+            </Border>
             <InfoBar x:Name="FolderNotice" Severity="Warning" IsClosable="False" IsOpen="False">
                 <InfoBar.ActionButton>
                     <Button Content="选择下载目录" Click="ChooseFolder_Click" />
@@ -139,22 +197,8 @@
                             Click="Login_Click" />
                 </StackPanel>
             </Border>
-            <Grid x:Name="WebSection" Visibility="Collapsed" RowDefinitions="Auto,*">
-                <StackPanel Margin="24,8,24,12" Spacing="6">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="PromotionPreviewButton" Content="读取当期限免" Click="PromotionPreview_Click" />
-                        <Button x:Name="PromotionContinueButton" Content="开始领取" Click="PromotionContinue_Click" IsEnabled="False" />
-                        <Button x:Name="PromotionPauseButton" Content="暂停" Click="PromotionPause_Click" IsEnabled="False" />
-                        <Button x:Name="PromotionSkipButton" Content="跳过本项" Click="PromotionSkip_Click" IsEnabled="False" />
-                    </StackPanel>
-                    <TextBlock x:Name="PromotionStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                               Text="先读取当期限免并核对名单。折扣商品请在 Fab 官方页面完成独立零元结算。" />
-                    <TextBlock x:Name="PromotionSummary" TextWrapping="Wrap" />
-                    <ScrollViewer MaxHeight="108" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <TextBlock x:Name="PromotionItems" TextWrapping="Wrap" />
-                    </ScrollViewer>
-                </StackPanel>
-                <WebView2 x:Name="FabWebView" Grid.Row="1" />
+            <Grid x:Name="WebSection" Visibility="Collapsed">
+                <WebView2 x:Name="FabWebView" />
             </Grid>
         </Grid>
     </Grid>

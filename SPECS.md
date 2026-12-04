@@ -28,11 +28,20 @@ Fab 页有「资产库」和「网页」两个视图，在顶栏右侧切换；�
 
 执行层支持 JSON 与二进制 BuildPatch 清单、zlib/raw deflate 分块，核对分块尺寸、可用 SHA-1、文件尺寸和 SHA-1。请求限于原有三个 HTTPS CDN，保留 manifest 签名 query 用于分块，不向 CDN 发送账号令牌。支持未加密的二进制 feature level 0–21，JSON level 0–13。
 
-## 当期限免
+## 一键入库
 
-WebView2 从 Fab 的促销区域读取商品链接和期限。核对预览并开始后，以同一个 Fab 网页会话打开各商品的官方详情。如果 Fab 显示 **Saved in My Library**，当场核验并跳过已拥有项。看到可领取状态后再看到入库标记的商品计为成功。暂停后可继续核验当前项。关闭应用后重新读取当期名单。
+工具条的 **一键入库** 默认领取当期限免，右侧下拉可改选 **全部免费（UE 和 Quixel）**。入库在一个隐藏的 fab.com 页面里进行：请求由页面里的 `fetch()` 同源发出，自动带上 Fab 的 Cookie 和 Cloudflare 放行凭据，CSRF 头取自 `fab_csrftoken` Cookie；应用不用独立的 HttpClient 访问这些接口。流程同 [UnrealFabAssistant](https://github.com/RyensX/UnrealFabAssistant)（bb43369）：
 
-折扣价格由 Fab 商品页展示，最终交易信息由 Epic 官方结算页面展示。匿名测试无法验证登录后的结算结构和最终应付。此版本自动操作仅限商品已明确标为 **Free**、无需选择许可且有 **Add to My Library** 的情形，折扣商品在官方网页手动单件结算。参见 [Epic 的领取、许可与结算说明](https://dev.epicgames.com/documentation/fab/purchasing-and-downloading-assets-in-fab)和 [Fab Tools 的流程说明](https://github.com/basarersek/fab-tools#limited-time-free)。
+1. 当期限免名单沿用促销区解析（`/limited-time-free?lang=en` 上的商品链接）。全部免费读取 `GET /i/listings/search?channels=unreal-engine&is_free=1&sort_by=-createdAt` 和 `GET /i/listings/search?currency=USD&seller=Quixel&sort_by=listingTypeWeight`，按 `cursors.next` 翻页；一个列表连续 3 页没有新入库就停止（快速模式）。不扫描 Unity 和 UEFN。
+2. `GET /i/users/me/listings-states?listing_ids=…`（带 `x-csrftoken`、`x-requested-with`）批量查询入库状态，`acquired` 为真的计为已拥有并跳过，没有返回状态的计为失败。
+3. `GET /i/listings/{uid}` 读取 `licenses`，选 `priceTier.price` 为 0 且有 `offerId` 的许可，优先 `professional`。
+4. `POST /i/listings/{uid}/add-to-library`，表单字段 `offer_id`，返回 204 计为已入库。
+
+同时最多处理 3 件商品，相邻请求至少间隔 200 毫秒。遇到 429 时所有请求一起暂停，等待从 30 秒起每次翻倍、最长 5 分钟，`Retry-After` 更长时以它为准。没有零价许可的商品（例如需要结算的折扣）不会自动购买，只列出来供 **在网页打开**。
+
+进度显示「已入库 N · 已拥有 M · 失败 K」，有需要网页处理的商品时加上数量，限流时显示倒计时，可以 **停止**。结束后 **查看结果** 列出入库、需在网页处理和失败的商品，**在网页打开** 在网页视图打开商品页；有需要处理或失败的商品时结果自动展开。入库在后台进行，切页不中断，侧栏 Fab 项显示圆点；有新入库时资产库自动刷新。
+
+开始前用 `GET /i/users/me` 确认 Fab 已登录。没登录时先在隐藏页面用网页配置文件里的 Epic 会话提交 Fab 的登录表单；Epic 也没登录时打开和资产库相同的登录入口，登录完成后自动继续入库。
 
 ## 本机检查
 
@@ -43,7 +52,7 @@ msbuild .\DreamUnrealManager\DreamUnrealManager.csproj -restore -t:Publish `
   "-p:Configuration=Debug;Platform=x64;RuntimeIdentifier=win-x64;SelfContained=true;WindowsAppSDKSelfContained=true"
 ```
 
-在宽窗和窄窗确认下载页底栏保持单行。用现有目录核对 **打开文件夹**，在未配置或路径已失效时核对按钮禁用。限免解析可以运行筛选为 `FabPromotionTests` 的 .NET 测试。DOM 测试使用合成页面，需要 Node.js 22 或更新版本和 Microsoft Edge。
+在常用窗口和最窄窗口（500 DIP）核对资产库工具条、卡片网格、下载中的卡片和一键入库进度。下载解析、分块调度和入库流程可以运行下面筛选的 .NET 测试；促销区解析的 DOM 测试使用合成页面，需要 Node.js 22 或更新版本和 Microsoft Edge。
 
 ```powershell
 dotnet test .\DreamUnrealManager.Tests\DreamUnrealManager.Tests.csproj -p:Platform=x64 -r win-x64 --filter "FullyQualifiedName~FabOAuthTests|FullyQualifiedName~FabDownloadTests|FullyQualifiedName~FabPromotionTests"

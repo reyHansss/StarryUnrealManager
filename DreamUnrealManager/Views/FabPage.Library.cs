@@ -81,6 +81,12 @@ public sealed partial class FabPage : IFabCardHost
         }
         UpdateAccount();
         ResumePendingDownloads();
+        // A claim that stopped for the login continues; its own check signs the hidden Fab page in with this Epic session.
+        if (_claimAfterLogin is { } source)
+        {
+            _claimAfterLogin = null;
+            _ = ClaimAsync(source);
+        }
         if (_cache is not { IsFresh: true })
             await RefreshLibraryAsync();
     }
@@ -224,12 +230,14 @@ public sealed partial class FabPage : IFabCardHost
         _narrowToolbar = narrow;
         Grid.SetRow(FilterGrid, narrow ? 1 : 0);
         Grid.SetColumn(FilterGrid, narrow ? 0 : 1);
-        Grid.SetColumnSpan(FilterGrid, narrow ? 4 : 1);
+        Grid.SetColumnSpan(FilterGrid, narrow ? 5 : 1);
         FilterGrid.ColumnDefinitions[0].Width = narrow ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
         FilterGrid.ColumnDefinitions[1].Width = narrow ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
         TypeFilter.Width = narrow ? double.NaN : 160;
         EngineFilter.Width = narrow ? double.NaN : 180;
-        AccountArea.Margin = new Thickness(narrow ? 0 : 8, 0, 0, 0);
+        ClaimButton.Margin = new Thickness(narrow ? 0 : 8, 0, 0, 0);
+        // Icons only on a narrow toolbar, so the search box keeps some room; the names stay in tooltips.
+        ClaimButtonText.Visibility = AccountName.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void UpdateLibraryView()
@@ -281,6 +289,7 @@ public sealed partial class FabPage : IFabCardHost
         var signedIn = _session.IsSignedIn;
         AccountButton.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
         AccountName.Text = _session.DisplayName ?? "";
+        ToolTipService.SetToolTip(AccountButton, _session.DisplayName);
         ConnectingPanel.Visibility = !signedIn && (_connecting || _loggingIn) ? Visibility.Visible : Visibility.Collapsed;
         LoginButton.Visibility = !signedIn && !_connecting && !_loggingIn ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.IsEnabled = signedIn && !_refreshing;
@@ -295,13 +304,14 @@ public sealed partial class FabPage : IFabCardHost
     private void Login_Click(object sender, RoutedEventArgs e) => BeginLogin();
 
     // The only login entry: Epic's official page inside the Fab web view; the page comes back to the library by itself.
-    private void BeginLogin()
+    // A claim may need it even with a download token, when the web session behind it has expired.
+    private void BeginLogin(bool force = false)
     {
-        if (_session.IsSignedIn || _loggingIn)
+        if (_session.IsSignedIn && !force || _loggingIn)
             return;
         _loggingIn = true;
         LoginNotice.IsOpen = true;
-        ShowSection(web: true);
+        ShowSection(web: true, openHome: false);
         _ = OpenWebAsync(FabWebSession.LoginUri);
         UpdateAccount();
     }
@@ -313,7 +323,16 @@ public sealed partial class FabPage : IFabCardHost
         _loggingIn = false;
         LoginNotice.IsOpen = false;
         if (!signedIn)
+        {
             CancelPendingDownloads();
+            if (_claimAfterLogin is not null)
+            {
+                _claimAfterLogin = null;
+                _claimEnd = "已取消登录";
+                _claimStatus = "";
+                UpdateClaim();
+            }
+        }
         ShowSection(web: false);
         UpdateAccount();
     }
