@@ -12,26 +12,6 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="24" Spacing="16">
 
-                <Border Style="{StaticResource CardStyle}" Padding="16,12">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xE8B7;" FontSize="20" />
-                        <TextBlock Grid.Column="1" x:Uid="Settings_FabDownloadFolder" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="2" x:Name="FabDownloadFolderPath" VerticalAlignment="Center"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                   ToolTipService.ToolTip="{x:Bind FabDownloadFolderPath.Text, Mode=OneWay}" />
-                        <Button Grid.Column="3" x:Name="FabDownloadFolderButton" x:Uid="Settings_FabChooseFolder"
-                                VerticalAlignment="Center" Click="FabDownloadFolder_Click" />
-                    </Grid>
-                </Border>
-
                 <!-- ===================== IDE ===================== -->
                 <TextBlock Text="IDE"
                            Style="{StaticResource SubtitleTextBlockStyle}" />
@@ -272,6 +252,27 @@
                         </StackPanel>
                     </controls:SettingsCard>
 
+                </StackPanel>
+
+                <!-- ===================== 下载 ===================== -->
+                <TextBlock Text="下载"
+                           Style="{StaticResource SubtitleTextBlockStyle}" />
+
+                <StackPanel Spacing="4">
+                    <controls:SettingsCard x:Uid="Settings_FabDownloadFolder">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8B7;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <controls:SettingsCard.Description>
+                            <TextBlock x:Name="FabDownloadFolderPath"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       ToolTipService.ToolTip="{x:Bind FabDownloadFolderPath.Text, Mode=OneWay}" />
+                        </controls:SettingsCard.Description>
+                        <Button x:Name="FabDownloadFolderButton" x:Uid="Settings_FabChooseFolder"
+                                Click="FabDownloadFolder_Click" />
+                    </controls:SettingsCard>
                 </StackPanel>
 
                 <!-- ===================== 数据与诊断 ===================== -->

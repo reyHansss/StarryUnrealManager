@@ -3,12 +3,53 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:helpers="using:DreamUnrealManager.Helpers"
-    helpers:PageHeader.Subtitle="浏览 Fab 网页和领取限免">
+    xmlns:services="using:DreamUnrealManager.Services"
+    helpers:PageHeader.Subtitle="下载 Fab 资产、浏览网页和领取限免">
 
     <Pivot SelectionChanged="Tab_Changed">
         <PivotItem Header="下载">
-            <Grid Margin="24,8,24,16" RowDefinitions="*,Auto" RowSpacing="12">
-                <StackPanel Grid.Row="1" Spacing="6">
+            <Grid Margin="24,8,24,16" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12">
+                <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="FabLoginButton" Content="连接 Epic 账号" Click="FabLogin_Click" />
+                        <Button x:Name="FabLogoutButton" Content="断开下载账号" Click="FabLogout_Click" IsEnabled="False" />
+                        <Button x:Name="FabRefreshButton" Content="刷新资产库" Click="FabRefresh_Click" IsEnabled="False" />
+                        <Button x:Name="FabCancelButton" Content="取消" Click="FabCancel_Click" IsEnabled="False" />
+                    </StackPanel>
+                    <TextBlock x:Name="FabAccountLabel" Text="尚未连接下载账号。可复用“Fab 网页”中的 Epic 登录。" TextWrapping="Wrap" />
+                    <InfoBar x:Name="FabDownloadError" IsOpen="False" Severity="Error" />
+                    <TextBox x:Name="FabSearchBox" PlaceholderText="搜索资产名称或发布者" TextChanged="FabSearch_Changed" AutomationProperties.Name="搜索 Fab 资产" />
+                </StackPanel>
+                <ListView Grid.Row="1" x:Name="FabAssetList" SelectionMode="Single" SelectionChanged="FabAsset_Changed"
+                          AutomationProperties.Name="Fab 资产库" HorizontalContentAlignment="Stretch">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="services:FabLibraryAsset">
+                            <StackPanel Margin="4,8" Spacing="4">
+                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Bind Subtitle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{x:Bind VersionSummary}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <StackPanel Grid.Row="2" Spacing="8">
+                    <TextBlock x:Name="FabSelectionLabel" Text="选择资产后，再选择 Fab 提供的 UE 版本。" TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <ComboBox x:Name="FabVersionPicker" PlaceholderText="选择 UE 版本" HorizontalAlignment="Stretch"
+                                  SelectionChanged="FabVersion_Changed" AutomationProperties.Name="Fab 资产 UE 版本" IsEnabled="False">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="services:FabProjectVersion">
+                                    <TextBlock Text="{x:Bind Display}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Grid.Column="1" x:Name="FabDownloadButton" Content="下载" Click="FabDownload_Click" IsEnabled="False" />
+                        <Button Grid.Column="2" x:Name="FabResultButton" Content="打开结果" Click="FabResult_Click" IsEnabled="False" />
+                    </Grid>
+                    <ProgressBar x:Name="FabDownloadProgressBar" Minimum="0" Maximum="100" Visibility="Collapsed" AutomationProperties.Name="Fab 下载进度" />
+                    <TextBlock x:Name="FabDownloadStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <StackPanel Grid.Row="3" Spacing="6">
                     <InfoBar x:Name="FolderError" IsOpen="False" Severity="Error" Message="无法打开下载目录。" />
                     <Border Style="{StaticResource CardStyle}" Padding="12,8">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">

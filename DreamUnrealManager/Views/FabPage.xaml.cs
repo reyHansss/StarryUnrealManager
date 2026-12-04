@@ -13,7 +13,7 @@ public sealed partial class FabPage : Page
     {
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
-        Loaded += (_, _) => UpdateDownloadFolder();
+        Loaded += (_, _) => { UpdateDownloadFolder(); UpdateFabControls(); };
         Unloaded += (_, _) => _promotionOperation?.Cancel();
     }
 

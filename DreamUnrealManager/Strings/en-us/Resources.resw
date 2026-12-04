@@ -115,7 +115,7 @@
   <data name="Settings_WallpaperError" xml:space="preserve">
     <value>Could not change the background image</value>
   </data>
-  <data name="Settings_FabDownloadFolder.Text" xml:space="preserve">
+  <data name="Settings_FabDownloadFolder.Header" xml:space="preserve">
     <value>Fab download folder</value>
   </data>
   <data name="Settings_FabChooseFolder.Content" xml:space="preserve">
