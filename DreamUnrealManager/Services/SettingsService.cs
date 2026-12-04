@@ -11,6 +11,8 @@ namespace DreamUnrealManager.Services
         internal const string FabDownloadDirectoryKey = "Fab.DownloadDirectory";
         // 一键入库「全部免费」读到哪：NewOnly 只扫新上架，Full 每次扫到最后一页
         internal const string FabAllFreeScanKey = "Fab.AllFreeScan";
+        // 一键入库主按钮领哪一类：LimitedTimeFree 当期限免（默认），AllFree 全部免费
+        internal const string FabClaimSourceKey = "Fab.ClaimSource";
 
         private static readonly string Dir = ConfigBackupService.ConfigDirectory;
         private static readonly string FilePath = Path.Combine(Dir, "settings.json");

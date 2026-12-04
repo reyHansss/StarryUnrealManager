@@ -40,7 +40,8 @@ public sealed class FabAssetCard : ObservableObject
     // Engine versions across all artifacts, newest first, as Fab writes them ("UE_5.7").
     internal string[] Engines { get; private set; } = [];
     internal FabProjectVersion? Version { get; private set; }
-    // The version chosen in the card's picker; until the user picks one the picker shows DefaultVersion.
+    // The version chosen in the card's picker; until the user picks one the picker shows DefaultVersion. A download keeps
+    // its version here, so the picker still shows it after a cancel, a failure or "下载其他版本".
     internal FabProjectVersion? Picked { get; set; }
     internal string? Result { get; private set; }
     internal bool IsBusy => State is FabCardState.Waiting or FabCardState.Preparing or FabCardState.Downloading or FabCardState.Cancelling;
@@ -117,9 +118,20 @@ public sealed class FabAssetCard : ObservableObject
         State = state;
     }
 
+    // "下载其他版本" on a finished card goes back to the picker.
+    internal void PickAgain()
+    {
+        if (State != FabCardState.Done)
+            return;
+        Result = null;
+        Progress = 0;
+        Detail = "";
+        State = FabCardState.Idle;
+    }
+
     private void Enter(FabCardState state, FabProjectVersion version, double progress, string detail)
     {
-        Version = version;
+        Version = Picked = version;
         Result = null;
         Progress = progress;
         Detail = detail;

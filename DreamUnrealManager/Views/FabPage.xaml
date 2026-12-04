@@ -84,17 +84,16 @@
                     <TextBlock x:Name="CountText" Grid.Column="2" VerticalAlignment="Center" Margin="4,0,0,0"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Grid>
-                <!-- 一键入库：主按钮领当期限免，下拉可选全部免费 -->
-                <SplitButton x:Name="ClaimButton" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Click="ClaimButton_Click"
-                             ToolTipService.ToolTip="把当期限免商品加入资产库" AutomationProperties.Name="一键入库">
+                <!-- 一键入库：主按钮写着当前来源，点它才开始；下拉只切换来源（打勾的是当前来源），不开始入库 -->
+                <SplitButton x:Name="ClaimButton" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" Click="ClaimButton_Click">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE719;" FontSize="16" />
-                        <TextBlock x:Name="ClaimButtonText" Text="一键入库" />
+                        <TextBlock x:Name="ClaimButtonText" />
                     </StackPanel>
                     <SplitButton.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedRight">
-                            <MenuFlyoutItem Text="当期限免" Click="ClaimLimited_Click" />
-                            <MenuFlyoutItem Text="全部免费（UE 和 Quixel）" Click="ClaimAll_Click" />
+                            <ToggleMenuFlyoutItem x:Name="ClaimLimitedItem" Text="当期限免" Click="ClaimSource_Click" />
+                            <ToggleMenuFlyoutItem x:Name="ClaimAllItem" Text="全部免费（UE 和 Quixel）" Click="ClaimSource_Click" />
                         </MenuFlyout>
                     </SplitButton.Flyout>
                 </SplitButton>

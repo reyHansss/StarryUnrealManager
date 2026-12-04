@@ -50,7 +50,7 @@ public sealed partial class FabPage
     private void CancelPendingDownloads()
     {
         foreach (var (card, _) in _pending.Where(item => item.Card.State == FabCardState.Waiting))
-            card.Finish(FabCardState.Cancelled, "已取消。");
+            card.Finish(FabCardState.Cancelled, "已取消");
         _pending.Clear();
         UpdateFolderNotice();
     }
@@ -60,7 +60,7 @@ public sealed partial class FabPage
         if (card.State == FabCardState.Waiting)
         {
             _pending.RemoveAll(item => item.Card == card);
-            card.Finish(FabCardState.Cancelled, "已取消。");
+            card.Finish(FabCardState.Cancelled, "已取消");
             UpdateFolderNotice();
         }
         else if (_jobs.FirstOrDefault(job => job.Card == card) is { } job && !job.Cancellation.IsCancellationRequested)
@@ -96,11 +96,11 @@ public sealed partial class FabPage
             var descriptor = await Service.GetManifestDescriptorAsync(card.Asset, version, job.Cancellation.Token);
             var result = await new FabAssetDownloader().DownloadAsync(descriptor, folder, card.Asset.Title, version.ArtifactId,
                 job.Monitor, job.Cancellation.Token);
-            card.Finish(FabCardState.Done, $"已下载 {version.ArtifactId} · {FabSize.Format(job.Monitor.TotalBytes)}", result);
+            card.Finish(FabCardState.Done, $"已下载 {version.Label} · {FabSize.Format(job.Monitor.TotalBytes)}", result);
         }
         catch (OperationCanceledException) when (job.Cancellation.IsCancellationRequested)
         {
-            card.Finish(FabCardState.Cancelled, "已取消，临时文件已清理。");
+            card.Finish(FabCardState.Cancelled, "已取消");
         }
         catch (FabFailure ex) when (ex.Expired)
         {
@@ -123,25 +123,43 @@ public sealed partial class FabPage
         }
     }
 
-    // "文件 138/433 · 4.1 MB/s · 133.4 MB": speed over the last few seconds, size as verified bytes on disk.
+    // "文件 138/165 · 5.2 MB/s · 已下 120 / 230 MB · 剩余约 30 秒": the speed over the last few seconds, sizes as verified
+    // bytes on disk, and the time left from the average since the transfer began, as chunks land on disk in bursts. A narrow
+    // card drops the leading parts first.
     private void ReportProgress()
     {
         var now = Stopwatch.GetTimestamp();
         foreach (var job in _jobs)
         {
             var monitor = job.Monitor;
-            if (monitor.TotalBytes == 0 || job.Card.State is not (FabCardState.Preparing or FabCardState.Downloading))
+            var total = monitor.TotalBytes;
+            if (total == 0 || job.Card.State is not (FabCardState.Preparing or FabCardState.Downloading))
                 continue;
-            var received = monitor.ReceivedBytes;
+            var (received, written) = (monitor.ReceivedBytes, monitor.WrittenBytes);
+            var (began, before) = job.Start ??= (now, written);
             job.Samples.Enqueue((now, received));
             while (job.Samples.Count > 1 && Stopwatch.GetElapsedTime(job.Samples.Peek().Time, now) > TimeSpan.FromSeconds(3))
                 job.Samples.Dequeue();
             var (since, bytes) = job.Samples.Peek();
             var seconds = Stopwatch.GetElapsedTime(since, now).TotalSeconds;
-            var speed = seconds > 0.2 ? (received - bytes) / seconds : 0;
-            job.Card.Report(100.0 * monitor.WrittenBytes / monitor.TotalBytes,
-                $"文件 {monitor.FilesDone}/{monitor.FileCount} · {FabSize.Format(speed)}/s · {FabSize.Format(monitor.WrittenBytes)}");
+            var parts = new List<string> { $"文件 {monitor.FilesDone}/{monitor.FileCount}" };
+            if (seconds > 0.2)
+                parts.Add($"{FabSize.Format((received - bytes) / seconds)}/s");
+            parts.Add($"已下 {FabSize.Format(written, total)}");
+            if (written > before)
+                parts.Add(TimeLeft((total - written) * Stopwatch.GetElapsedTime(began, now).TotalSeconds / (written - before)));
+            job.Card.Report(100.0 * written / total, string.Join(" · ", parts));
         }
+    }
+
+    // Rounded so the estimate does not flicker: five-second steps under a minute, then whole minutes.
+    private static string TimeLeft(double seconds)
+    {
+        if (seconds < 55)
+            return $"剩余约 {Math.Max(5, Math.Ceiling(seconds / 5) * 5):F0} 秒";
+        var minutes = (int)Math.Ceiling(seconds / 60);
+        return minutes < 60 ? $"剩余约 {minutes} 分钟"
+            : minutes % 60 == 0 ? $"剩余约 {minutes / 60} 小时" : $"剩余约 {minutes / 60} 小时 {minutes % 60} 分钟";
     }
 
     private sealed class DownloadJob(FabAssetCard card)
@@ -150,5 +168,7 @@ public sealed partial class FabPage
         internal CancellationTokenSource Cancellation { get; } = new();
         internal FabDownloadMonitor Monitor { get; } = new();
         internal Queue<(long Time, long Bytes)> Samples { get; } = new();
+        // When the transfer began and what was on disk then.
+        internal (long Time, long Written)? Start { get; set; }
     }
 }

@@ -1,6 +1,7 @@
 using DreamUnrealManager.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace DreamUnrealManager.Views;
@@ -26,12 +27,40 @@ public sealed partial class FabPage
     private DispatcherQueueTimer? _claimTimer;
     private string _claimEnd = "";
     private string _claimStatus = "";
+    // What the main button claims: picked in its menu, kept in the settings, limited-time free by default.
+    private FabClaimSource _claimChoice =
+        SettingsService.Get(SettingsService.FabClaimSourceKey, nameof(FabClaimSource.LimitedTimeFree)) == nameof(FabClaimSource.AllFree)
+            ? FabClaimSource.AllFree : FabClaimSource.LimitedTimeFree;
 
-    private void ClaimButton_Click(SplitButton sender, SplitButtonClickEventArgs args) => _ = ClaimAsync(FabClaimSource.LimitedTimeFree);
+    // The only way a claim starts, besides continuing the one that stopped for a login.
+    private void ClaimButton_Click(SplitButton sender, SplitButtonClickEventArgs args) => _ = ClaimAsync(_claimChoice);
 
-    private void ClaimLimited_Click(object sender, RoutedEventArgs e) => _ = ClaimAsync(FabClaimSource.LimitedTimeFree);
+    // The menu only switches the source; the main button starts the claim.
+    private void ClaimSource_Click(object sender, RoutedEventArgs e)
+    {
+        _claimChoice = ReferenceEquals(sender, ClaimAllItem) ? FabClaimSource.AllFree : FabClaimSource.LimitedTimeFree;
+        try
+        {
+            SettingsService.Set(SettingsService.FabClaimSourceKey, _claimChoice.ToString());
+        }
+        catch (Exception ex)
+        {
+            AppLogService.Error("保存一键入库来源失败", ex, "Fab");
+        }
+        ShowClaimChoice();
+    }
 
-    private void ClaimAll_Click(object sender, RoutedEventArgs e) => _ = ClaimAsync(FabClaimSource.AllFree);
+    // The button names its source; with only the icon left on a narrow toolbar, the tooltip does.
+    private void ShowClaimChoice()
+    {
+        var limited = _claimChoice == FabClaimSource.LimitedTimeFree;
+        ClaimLimitedItem.IsChecked = limited;
+        ClaimAllItem.IsChecked = !limited;
+        ClaimButtonText.Text = limited ? "一键入库 · 当期限免" : "一键入库 · 全部免费";
+        var name = limited ? ClaimButtonText.Text : "一键入库 · 全部免费（UE 和 Quixel）";
+        ToolTipService.SetToolTip(ClaimButton, name);
+        AutomationProperties.SetName(ClaimButton, name);
+    }
 
     private async Task ClaimAsync(FabClaimSource source)
     {

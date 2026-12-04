@@ -23,6 +23,7 @@ public sealed partial class FabPage : Page
     {
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
+        ShowClaimChoice();
         Loaded += Page_Loaded;
     }
 

@@ -256,7 +256,7 @@ namespace DreamUnrealManager.Views
                 ? "Fab_FolderNotSet".GetLocalized() : folder;
         }
 
-        // 下次点一键入库 → 全部免费时生效
+        // 下次以「全部免费」一键入库时生效
         private void FabScanMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_loadingFabScanMode || (FabScanModeComboBox.SelectedItem as ComboBoxItem)?.Tag is not string mode)

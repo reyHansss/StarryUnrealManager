@@ -12,8 +12,8 @@ using Windows.UI.ViewManagement;
 
 namespace DreamUnrealManager.Views;
 
-// One library card: thumbnail, title, coloured categories, engine versions and author; clicking it opens the version
-// picker, and the download starts with the button next to it.
+// One library card: thumbnail, title, coloured categories, engine versions and author; clicking it opens the action area:
+// the version picker with its download button, then the progress, then the finished download.
 public sealed partial class FabAssetCardView : UserControl
 {
     // Text colour per theme; the badge fill is the same colour at low opacity, so it sits on any card opacity.
@@ -39,6 +39,11 @@ public sealed partial class FabAssetCardView : UserControl
     {
         InitializeComponent();
         ActualThemeChanged += (_, _) => RenderBadges();
+        ProgressPanel.SizeChanged += (_, e) =>
+        {
+            if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) >= 0.5)
+                RenderDetail();
+        };
     }
 
     public FabAssetCard? Card
@@ -67,17 +72,40 @@ public sealed partial class FabAssetCardView : UserControl
         if (!ReferenceEquals(_shown, card.Asset))
             RenderAsset(card.Asset);
         VisualStateManager.GoToState(this, card.IsExpanded ? "Expanded" : "Collapsed", false);
+        VisualStateManager.GoToState(this, card.IsExpanded && card.State != FabCardState.Done ? "Outlined" : "Plain", false);
         VisualStateManager.GoToState(this, card.State.ToString(), false);
         ProgressBar.Value = card.Progress;
-        DetailText.Text = card.Detail;
-        CancelButton.IsEnabled = card.State != FabCardState.Cancelling;
-        // While a download runs the picker row gives way to its progress; the label names the version being fetched.
-        PickerLabel.Text = card.IsBusy && card.Version is { } running ? running.Display : "选择要下载的版本";
+        PercentText.Text = $"{Math.Floor(card.Progress):F0}%";
+        if (card.Version is { } version)
+        {
+            var name = version.EngineVersions.Length == 0 ? version.ArtifactId : $"{version.Engines} · {version.ArtifactId}";
+            RunningText.Text = (card.State == FabCardState.Waiting ? "等待下载 " : "正在下载 ") + name;
+            ToolTipService.SetToolTip(RunningText, version.Display);
+        }
+        NoteText.Text = DoneText.Text = card.Detail;
+        RenderDetail();
         VersionPicker.IsEnabled = card.Asset.Versions.Length > 0;
         _syncing = true;
         VersionPicker.SelectedItem = card.Picked ?? card.DefaultVersion(card.Host.PreferredEngine);
         _syncing = false;
         DownloadButton.IsEnabled = VersionPicker.SelectedItem is FabProjectVersion;
+    }
+
+    // The progress line drops its leading parts ("文件 138/165" first) when a narrow card has no room for all of them,
+    // so the size and the time left stay readable.
+    private void RenderDetail()
+    {
+        var detail = _card?.Detail ?? "";
+        // The panel's width; the text block itself only reports the width of its current text.
+        var width = ProgressPanel.ActualWidth;
+        if (_card?.State == FabCardState.Downloading && width > 0)
+        {
+            var parts = detail.Split(" · ");
+            for (var skip = 0; skip < parts.Length - 1 && !Fits(DetailText, detail, width); skip++)
+                detail = string.Join(" · ", parts.Skip(skip + 1));
+        }
+        DetailText.Text = detail;
+        ToolTipService.SetToolTip(DetailText, detail == _card?.Detail ? null : _card?.Detail);
     }
 
     private void RenderAsset(FabLibraryAsset asset)
@@ -98,7 +126,7 @@ public sealed partial class FabAssetCardView : UserControl
         _syncing = true;
         VersionPicker.ItemsSource = asset.Versions;
         _syncing = false;
-        VersionPicker.PlaceholderText = asset.Versions.Length == 0 ? "Fab 没有返回可下载的版本" : "选择版本…";
+        VersionPicker.PlaceholderText = asset.Versions.Length == 0 ? "Fab 没有返回可下载的版本" : "选择要下载的版本";
         RenderBadges();
         RenderEngines();
     }
@@ -156,7 +184,7 @@ public sealed partial class FabAssetCardView : UserControl
         while (low < high)
         {
             var middle = (low + high + 1) / 2;
-            if (Fits(Text(middle), width))
+            if (Fits(EnginesText, Text(middle), width))
                 low = middle;
             else
                 high = middle - 1;
@@ -165,11 +193,11 @@ public sealed partial class FabAssetCardView : UserControl
     }
 
     // Measured on the line itself, so font, scale and DPI match what is drawn; the next layout pass measures it normally again.
-    private bool Fits(string text, double width)
+    private static bool Fits(TextBlock line, string text, double width)
     {
-        EnginesText.Text = text;
-        EnginesText.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        return EnginesText.DesiredSize.Width <= width;
+        line.Text = text;
+        line.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return line.DesiredSize.Width <= width;
     }
 
     private void InfoPanel_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -200,4 +228,13 @@ public sealed partial class FabAssetCardView : UserControl
     private void Cancel_Click(object sender, RoutedEventArgs e) => _card?.Host.Cancel(_card);
 
     private void Open_Click(object sender, RoutedEventArgs e) => _card?.Host.OpenResult(_card);
+
+    // Back to the picker; a keyboard user lands on it instead of losing focus with the hidden link.
+    private void Again_Click(object sender, RoutedEventArgs e)
+    {
+        var keyboard = AgainButton.FocusState == FocusState.Keyboard;
+        _card?.PickAgain();
+        if (keyboard)
+            VersionPicker.Focus(FocusState.Keyboard);
+    }
 }

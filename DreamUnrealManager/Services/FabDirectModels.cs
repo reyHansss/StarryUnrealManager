@@ -14,11 +14,32 @@ internal static class FabSize
 
     internal static string Format(double bytes)
     {
+        var unit = Unit(bytes);
+        var format = Precision(bytes, unit);
+        return $"{Number(bytes, unit, format)} {Units[unit]}";
+    }
+
+    // "72 / 113 MB": a part and its whole in the whole's unit and precision.
+    internal static string Format(double part, double whole)
+    {
+        var unit = Unit(whole);
+        var format = Precision(whole, unit);
+        return $"{Number(part, unit, format)} / {Number(whole, unit, format)} {Units[unit]}";
+    }
+
+    private static int Unit(double bytes)
+    {
         var unit = 0;
         for (; bytes >= 1024 && unit < Units.Length - 1; unit++)
             bytes /= 1024;
-        return bytes.ToString(unit == 0 ? "F0" : "F1", System.Globalization.CultureInfo.InvariantCulture) + " " + Units[unit];
+        return unit;
     }
+
+    // About three significant digits: "5.2 MB", "56.3 MB", "122 MB".
+    private static string Precision(double bytes, int unit) => unit == 0 || Math.Round(bytes / Math.Pow(1024, unit), 1) >= 100 ? "F0" : "F1";
+
+    private static string Number(double bytes, int unit, string format) =>
+        (bytes / Math.Pow(1024, unit)).ToString(format, System.Globalization.CultureInfo.InvariantCulture);
 }
 
 internal sealed record FabAuthTokens(
@@ -39,6 +60,10 @@ internal sealed record FabProjectVersion(string ArtifactId, string[] EngineVersi
 
     [JsonIgnore]
     public string Engines => EngineVersions.Length == 0 ? "未标注 UE 版本" : FabEngine.Join(EngineVersions);
+
+    // Short status lines name the engine ("已下载 UE 5.4"), or the artifact when Fab lists none.
+    [JsonIgnore]
+    public string Label => EngineVersions.Length == 0 ? ArtifactId : Engines;
 }
 
 internal sealed record FabLibraryAsset(

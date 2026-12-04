@@ -254,8 +254,8 @@
 
                 </StackPanel>
 
-                <!-- ===================== 下载 ===================== -->
-                <TextBlock Text="下载"
+                <!-- ===================== Fab ===================== -->
+                <TextBlock Text="Fab"
                            Style="{StaticResource SubtitleTextBlockStyle}" />
 
                 <StackPanel Spacing="4">
@@ -275,7 +275,7 @@
                     </controls:SettingsCard>
 
                     <controls:SettingsCard Header="全部免费完整扫描"
-                                           Description="点一键入库 → 全部免费时使用；只扫新上架时连续 3 页没有新入库就停，完整扫描会扫到最后一页。">
+                                           Description="一键入库选「全部免费」时使用；只扫新上架时连续 3 页没有新入库就停，完整扫描会扫到最后一页。">
                         <controls:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE721;" />
                         </controls:SettingsCard.HeaderIcon>

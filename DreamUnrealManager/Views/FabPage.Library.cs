@@ -25,7 +25,7 @@ public sealed partial class FabPage : IFabCardHost
     private bool _loggingIn;
     private bool _signingInToFab;
     private bool _updatingFilters;
-    private bool? _narrowToolbar;
+    private (bool Wrap, bool IconsOnly)? _toolbarLayout;
 
     private FabDownloadService Service => _service ??= new FabDownloadService(_session, oauth: _oauth);
 
@@ -221,23 +221,25 @@ public sealed partial class FabPage : IFabCardHost
         BuildRows();
     }
 
-    // Wide windows keep the toolbar on one row; narrow ones move the filters under the search box.
+    // Wide windows keep the toolbar on one row. Below that the filters move under the search box, which happens early since
+    // the claim button names its source; a narrow toolbar keeps only the icons of the claim and account buttons.
     private void LibraryToolbar_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var narrow = e.NewSize.Width < 900;
-        if (narrow == _narrowToolbar)
+        var layout = (Wrap: e.NewSize.Width < 1100, IconsOnly: e.NewSize.Width < 700);
+        if (layout == _toolbarLayout)
             return;
-        _narrowToolbar = narrow;
-        Grid.SetRow(FilterGrid, narrow ? 1 : 0);
-        Grid.SetColumn(FilterGrid, narrow ? 0 : 1);
-        Grid.SetColumnSpan(FilterGrid, narrow ? 5 : 1);
-        FilterGrid.ColumnDefinitions[0].Width = narrow ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        FilterGrid.ColumnDefinitions[1].Width = narrow ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        TypeFilter.Width = narrow ? double.NaN : 160;
-        EngineFilter.Width = narrow ? double.NaN : 180;
-        ClaimButton.Margin = new Thickness(narrow ? 0 : 8, 0, 0, 0);
-        // Icons only on a narrow toolbar, so the search box keeps some room; the names stay in tooltips.
-        ClaimButtonText.Visibility = AccountName.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        _toolbarLayout = layout;
+        var wrap = layout.Wrap;
+        Grid.SetRow(FilterGrid, wrap ? 1 : 0);
+        Grid.SetColumn(FilterGrid, wrap ? 0 : 1);
+        Grid.SetColumnSpan(FilterGrid, wrap ? 5 : 1);
+        FilterGrid.ColumnDefinitions[0].Width = wrap ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        FilterGrid.ColumnDefinitions[1].Width = wrap ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        TypeFilter.Width = wrap ? double.NaN : 160;
+        EngineFilter.Width = wrap ? double.NaN : 180;
+        ClaimButton.Margin = new Thickness(wrap ? 0 : 8, 0, 0, 0);
+        // The names stay in tooltips.
+        ClaimButtonText.Visibility = AccountName.Visibility = layout.IconsOnly ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void UpdateLibraryView()
