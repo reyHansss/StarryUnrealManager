@@ -54,7 +54,7 @@ Dream Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦�
 | 构建 | 批量打包插件，或选择引擎、Target 和模块，预览并执行 UBT 构建 |
 | Fab Compliance | 依据 Fab《Technical Review Checklist》自动 + 人工检查插件上架合规性，支持一键清理生成目录与导出报告 |
 | Unreal Horde | 服务状态控制、事件日志查看、注册表配置管理 |
-| Settings | 默认 IDE、IDE 路径自动检测、Fab 下载目录、主题、Acrylic 参数、关闭行为、构建通知、文件关联、配置导入导出 |
+| Settings | 默认 IDE、IDE 路径自动检测、Fab 下载目录、主题、Acrylic 参数、关闭行为、构建通知、文件关联、配置导入导出、应用内更新 |
 | Fab | Epic 账号资产库卡片（搜索、类型和引擎版本筛选）、选版本即下载、多资产并行下载、一键入库（当期限免 / 全部免费）、Fab 网页 |
 
 ## Fab
@@ -162,6 +162,22 @@ git push origin v0.3.2
 > 需要额外架构时，在 `release.yml` 的 `matrix.include` 中取消 `win-arm64` / `win-x86`
 > 的注释即可，其余流程无需改动。
 
+### 应用内更新
+
+「设置 → 关于 → 软件更新」读取 `releases/latest`（只看正式版）。启动后在后台查一次，有新版本时侧栏「设置」挂一个圆点。
+点 **更新** 时先重新取一次最新版本，再按安装方式下载：目录里有 `unins000.exe` 的安装版下 `-Setup.exe`，
+解压即用的版本下 `.zip`；下完用 API 返回的 `digest`（没有时读同名 `.sha256`）校验 SHA-256，不符就删掉。
+**重启并更新** 时，安装版带 `/VERYSILENT /WAITPID=<进程号> /RELAUNCH` 静默安装，装完重新打开；
+zip 版由程序内置的脚本等程序退出后覆盖文件再打开，不删除程序目录里的其他文件（Fab 网页的登录数据在这里）。
+构建、Fab 下载或一键入库进行中时会等它们结束再重启。
+
+发布新版本时注意：
+
+- 版本号以 tag 为准（`vX.Y.Z`），流水线把它写进程序，应用按它和最新发布比较。
+- 产物文件名保持 `DreamUnrealManager-vX.Y.Z-win-x64-Setup.exe`、`DreamUnrealManager-vX.Y.Z-win-x64.zip` 和各自的 `.sha256`，应用按这个后缀挑包。
+- 更新说明里写一节 `## 更新内容`（列表）。应用里只显示这一节，跨了几个版本时逐版列出；安装说明和完整变更只在网页上显示。
+- 安装包的 `AppId` 和 `[Code]` 里的 `/WAITPID`、`/RELAUNCH` 不要改，已发布的旧版本靠它们自动更新。
+
 ## 配置与数据文件
 
 程序默认写入以下目录：
@@ -178,6 +194,9 @@ git push origin v0.3.2
 - `settings.json`：应用设置（主题、IDE 路径、各项开关）
 - `FabLibraryCache.json`：Fab 资产库缓存，只有资产名称、分类、版本等元数据，不含令牌
 - `Logs/app-yyyyMMdd.log`：运行日志，按天滚动、保留 7 天；反馈问题时请附上
+- `Logs/update-setup.log`、`Logs/update-zip.log`：最近一次应用内更新的安装日志
+- `Updates/`：应用内更新下载的安装包或解压的新版本，下次启动时清理
+- `LastUpdate.json`：重启更新前记下的版本和更新内容，更新后第一次启动读完即删
 - `Backup/before-import-*`：导入配置前自动生成的回退备份
 
 设置页「数据与诊断」可以把上述配置打包导出为 zip，或从 zip 导入恢复。

@@ -22,6 +22,9 @@ namespace DreamUnrealManager.Views
 
         /// <summary>构建开始和结束时通知外壳，在侧栏的「构建」上挂一个运行中的小圆点。</summary>
         public static event Action<bool>? BuildRunningChanged;
+
+        /// <summary>有构建在跑；应用更新等它结束再重启。</summary>
+        public static bool IsBuildRunning { get; private set; }
         private Process? _currentProcess;
         private readonly EngineManagerService _engineManager;
         private PluginInfo? _currentPluginInfo;
@@ -1029,6 +1032,7 @@ namespace DreamUnrealManager.Views
             ClearIssues_Click(null, null);
 
             _isBuildInProgress = true;
+            IsBuildRunning = true;
             BuildRunningChanged?.Invoke(true);
             _buildCancellationTokenSource = new CancellationTokenSource();
 
@@ -1111,6 +1115,7 @@ namespace DreamUnrealManager.Views
                     StartBuildButton.IsEnabled = BuildKind.IsEnabled = EngineVersionComboBox.IsEnabled = true;
                     StopBuildButton.IsEnabled = false;
                     BuildStatusCard.Visibility = Visibility.Collapsed;
+                    IsBuildRunning = false;
                     BuildRunningChanged?.Invoke(false);
                 });
                 _buildCancellationTokenSource?.Dispose();

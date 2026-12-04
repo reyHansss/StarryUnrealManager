@@ -15,6 +15,7 @@ using DreamUnrealManager.Helpers;
 using DreamUnrealManager.ViewModels;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.Windows.Storage.Pickers;
 using Path = ABI.Microsoft.UI.Xaml.Shapes.Path;
 
@@ -37,6 +38,8 @@ namespace DreamUnrealManager.Views
         private bool _fontInitDone;
         private bool _loadingOpacitySettings = true;
         private bool _loadingFabScanMode = true;
+        private readonly AppUpdateService _update = App.GetService<AppUpdateService>();
+        private string? _shownNotes;
 
         private AppearanceSettingsService appearanceSettings
         {
@@ -53,10 +56,11 @@ namespace DreamUnrealManager.Views
 
             Loaded += SettingsPage_Loaded;
             Unloaded += (_, _) => appearanceSettings.Save();
+            Unloaded += (_, _) => _update.Changed -= ShowUpdate;
         }
 
 
-        private async void SettingsPage_Loaded(object sender, RoutedEventArgs e)
+        private void SettingsPage_Loaded(object sender, RoutedEventArgs e)
         {
             UpdateFabDownloadFolder();
             _loadingFabScanMode = true;
@@ -94,46 +98,155 @@ namespace DreamUnrealManager.Views
             ChromeOpacitySlider.Value = appearanceSettings.ChromeOpacity * 100;
             _loadingOpacitySettings = false;
 
-            await CheckVersionAsync();
+            // 更新状态在服务里，离开设置页下载照常进行；回来时接着显示
+            _update.Changed += ShowUpdate;
+            ShowUpdate();
         }
 
-        private async void CheckUpdate_Click(object sender, RoutedEventArgs e) => await CheckVersionAsync();
-
-        // 「关于」里的更新状态：当前版本和检查结果，有新版本时给出下载链接
-        private async Task CheckVersionAsync()
+        // 右边只有一个按钮，点了做什么看当前状态
+        private async void UpdateButton_Click(object sender, RoutedEventArgs e)
         {
-            CheckUpdateButton.IsEnabled = false;
-            NewVersionLink.Visibility = Visibility.Collapsed;
-            UpdateCard.Description = $"当前版本 v{App.AppVersion} · 正在检查更新…";
-            try
+            switch (_update.Stage)
             {
-                var result = await App.GetService<IVersionCheckService>().CheckAsync();
-                UpdateCard.Description = $"当前版本 v{App.AppVersion} · " + result.Status switch
-                {
-                    UpdateCheckStatus.UpdateAvailable => $"有新版本 v{result.LatestVersion}",
-                    UpdateCheckStatus.UpToDate => "已是最新版本",
-                    // 本地开发构建比已发布版本新，属正常情况，不该提示“有更新”。
-                    UpdateCheckStatus.Ahead => $"本机版本领先于已发布版本 (v{result.LatestVersion})",
-                    // 关键：检查失败绝不能走到“发现新版本”分支。
-                    _ => $"检查更新失败: {result.Error}"
-                };
-                if (result.Status == UpdateCheckStatus.UpdateAvailable)
-                {
-                    if (!string.IsNullOrWhiteSpace(result.ReleaseUrl))
-                        NewVersionLink.NavigateUri = new Uri(result.ReleaseUrl);
-                    NewVersionLink.Visibility = Visibility.Visible;
-                }
+                case AppUpdateStage.Downloading:
+                    _update.CancelDownload();
+                    break;
+                case AppUpdateStage.Ready when _update.RestartPending:
+                    _update.CancelRestart();
+                    break;
+                case AppUpdateStage.Ready:
+                    _update.Restart();
+                    break;
+                default:
+                    if (_update.HasUpdate)
+                        _update.Download();
+                    else
+                        await _update.CheckAsync();
+                    break;
             }
-            catch (Exception ex)
+        }
+
+        // 「关于」里的软件更新：收起时一行状态，右边只放现在该点的那一个按钮，重启会中断的任务写在状态里；展开是更新内容
+        private void ShowUpdate()
+        {
+            var update = _update;
+            var check = update.Check;
+            var target = $"v{update.Target?.Version}";
+            var work = string.Join("、", update.RunningWork());
+            string status;
+            string? primary = null;
+            string? secondary = null;
+            double? progress = null;
+            var showProgress = false;
+
+            switch (update.Stage)
             {
-                // async void 事件处理器里的异常会让进程崩溃，这里兜住
-                AppLogService.Error("设置页版本检查失败", ex, "Settings");
-                UpdateCard.Description = $"当前版本 v{App.AppVersion} · 检查更新失败: {ex.Message}";
+                case AppUpdateStage.Downloading:
+                    status = $"正在下载 {target} · {Size(update.ReceivedBytes)} / {Size(update.TotalBytes)} · {Size(update.BytesPerSecond)}/s";
+                    showProgress = true;
+                    progress = update.TotalBytes > 0 ? 100.0 * update.ReceivedBytes / update.TotalBytes : null;
+                    secondary = "取消";
+                    break;
+                case AppUpdateStage.Unpacking:
+                    status = $"正在解压 {target}…";
+                    showProgress = true;
+                    break;
+                case AppUpdateStage.Ready when update.RestartPending:
+                    status = $"等{work}结束后自动重启并更新";
+                    secondary = "取消";
+                    break;
+                case AppUpdateStage.Ready:
+                    status = work.Length > 0
+                        ? $"已下载 {target} · 现在重启会中断{work}，点「重启并更新」会等它们结束"
+                        : $"已下载 {target}，重启后完成更新";
+                    primary = "重启并更新";
+                    break;
+                case AppUpdateStage.Restarting:
+                    status = $"正在重启并更新到 {target}…";
+                    break;
+                default:
+                    var latest = check?.Release;
+                    if (update.HasUpdate && latest is not null)
+                    {
+                        status = latest.PublishedAt is { } published
+                            ? $"有新版本 v{latest.Version} · {published.ToLocalTime():MM-dd} 发布"
+                            : $"有新版本 v{latest.Version}";
+                        primary = update.IsChecking ? null : "更新";
+                    }
+                    else
+                    {
+                        status = update.JustUpdated is { } done ? $"已更新到 v{done.To}"
+                            : update.IsChecking || check is null ? "正在检查更新…"
+                            : check.Status switch
+                            {
+                                UpdateCheckStatus.UpToDate => $"已是最新 v{check.CurrentVersion}",
+                                // 本地开发构建比已发布版本新，属正常情况，不该提示“有更新”。
+                                UpdateCheckStatus.Ahead => $"本机 v{check.CurrentVersion} 比已发布的 v{check.LatestVersion} 新",
+                                // 关键：检查失败绝不能走到“发现新版本”分支。
+                                _ => $"检查更新失败：{check.Error}"
+                            };
+                        secondary = update.IsChecking || check is null ? null : "检查更新";
+                    }
+                    break;
             }
-            finally
+
+            if (update.Problem is { } problem)
+                status += Environment.NewLine + problem;
+            UpdateStatus.Text = status;
+            UpdateProgress.Visibility = showProgress ? Visibility.Visible : Visibility.Collapsed;
+            UpdateProgress.IsIndeterminate = showProgress && progress is null;
+            UpdateProgress.Value = progress ?? 0;
+            UpdatePrimaryButton.Content = primary;
+            UpdatePrimaryButton.Visibility = primary is null ? Visibility.Collapsed : Visibility.Visible;
+            UpdateSecondaryButton.Content = secondary;
+            UpdateSecondaryButton.Visibility = secondary is null ? Visibility.Collapsed : Visibility.Visible;
+            ShowReleaseNotes();
+        }
+
+        // 数字和单位之间用不换行空格，窄窗口折行时不会把「4.0 MB/s」拆开
+        private static string Size(double bytes) => FabSize.Format(bytes).Replace(' ', (char)0xA0);
+
+        // 展开里的更新内容：有新版本时是比本机新的每个版本，刚更新完是这次装上的版本，其余时候是最新发布的那一版。
+        // 下载进度每秒刷新几次，内容只在换了版本时重画
+        private void ShowReleaseNotes()
+        {
+            var check = _update.Check;
+            IReadOnlyList<AppRelease> releases;
+            string? from = null;
+            if (_update.HasUpdate && check?.Release is { } latest)
             {
-                CheckUpdateButton.IsEnabled = true;
+                releases = check.NewReleases.Count > 0 ? check.NewReleases : [latest];
+                from = check.CurrentVersion;
             }
+            else if (_update.JustUpdated is { } done)
+            {
+                releases = done.Releases;
+                from = done.From;
+            }
+            else
+            {
+                releases = check?.Release is { } published ? [published] : [];
+            }
+
+            var shown = from + "|" + string.Join(",", releases.Select(release => release.Tag));
+            if (shown == _shownNotes)
+                return;
+            _shownNotes = shown;
+            if (releases.Count == 0)
+            {
+                ReleaseNotesText.Blocks.Clear();
+                var hint = new Paragraph();
+                hint.Inlines.Add(new Run { Text = "检查更新后在这里显示更新内容。" });
+                ReleaseNotesText.Blocks.Add(hint);
+                ReleaseChangesLink.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            ReleaseNotes.Render(ReleaseNotesText, releases);
+            // 跨了版本就看两个版本之间的完整变更，否则看这一版的发布页
+            var page = from is null ? releases[0].PageUrl : $"{VersionCheckService.RepositoryUrl}/compare/v{from}...{releases[0].Tag}";
+            ReleaseChangesLink.NavigateUri = Uri.TryCreate(page, UriKind.Absolute, out var uri) ? uri : null;
+            ReleaseChangesLink.Visibility = Visibility.Visible;
         }
 
         private void UpdateFabDownloadFolder()

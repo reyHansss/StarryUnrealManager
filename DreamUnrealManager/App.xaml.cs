@@ -84,6 +84,9 @@ public partial class App : Application
             services.AddTransient<FabPage>();
             services.AddTransient<FabViewModel>();
 
+            // 应用内更新：要看构建页和 Fab 页的任务、退出主窗口，和界面绑在一起，不放进 AddAppServices
+            services.AddSingleton<AppUpdateService>();
+
             services.AddTransient<UnrealLauncherPage>();
             services.AddTransient<UnrealLauncherViewModel>();
             services.AddTransient<UnrealHordePage>();
@@ -105,15 +108,24 @@ public partial class App : Application
         AppLogService.Info($"应用启动，版本 {AppVersion}", "App");
     }
 
-    /// <summary>程序集版本，形如 0.4.0。供日志与版本检查共用，避免各处各写一份解析逻辑。</summary>
+    /// <summary>
+    /// 程序版本，形如 0.4.0 或 0.5.0-beta.1，和发布的 tag 一致。供日志与版本检查共用，避免各处各写一份解析逻辑。
+    /// 发布流水线把 tag 的版本号写进 InformationalVersion（后面带 +提交号）；AssemblyVersion 只能是纯数字，
+    /// 会丢掉 -beta.1 这样的预发布后缀，装了预发布版就永远等不到同号的正式版。
+    /// 不缓存到静态字段：构造函数里就要读它，碰 App 的静态字段会提前触发 MainWindow 的创建。
+    /// </summary>
     public static string AppVersion
     {
         get
         {
-            var version = Assembly.GetExecutingAssembly().GetName().Version;
-            return version == null
-                ? "0.0.0"
-                : $"{version.Major}.{version.Minor}.{version.Build}";
+            var assembly = Assembly.GetExecutingAssembly();
+            if (SemanticVersion.TryParse(assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion, out var version))
+            {
+                return version.ToString();
+            }
+
+            var numeric = assembly.GetName().Version;
+            return numeric == null ? "0.0.0" : $"{numeric.Major}.{numeric.Minor}.{numeric.Build}";
         }
     }
 
@@ -149,6 +161,9 @@ public partial class App : Application
         await RepositoryService.LoadAsync();
 
         UiDispatcherService.Initialize(MainWindow);
+
+        // 后台静默检查一次更新，有新版本时侧栏「设置」挂圆点，详情在「设置 → 关于」
+        GetService<AppUpdateService>().Start();
 
         // 用户再次双击图标 / 从命令行拉起时，把已有窗口带到前台，而不是开第二个进程。
         Program.Redirected += OnInstanceRedirected;

@@ -69,6 +69,7 @@
         <Content Include="Strings\*\Resources.resw"/>
         <EmbeddedResource Include="Services\FabPromotionDom.js" LogicalName="FabPromotionDom.js"/>
         <EmbeddedResource Include="Services\FabCheckout.js" LogicalName="FabCheckout.js"/>
+        <EmbeddedResource Include="Services\AppUpdateZip.ps1" LogicalName="AppUpdateZip.ps1"/>
     </ItemGroup>
     <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
         <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>

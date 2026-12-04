@@ -13,6 +13,9 @@ public sealed partial class FabPage : Page
 {
     // Downloads and the one-click claim keep running on other pages; the shell marks the Fab item meanwhile.
     public static event Action<bool>? ActivityChanged;
+    // An app update waits for these before restarting and names them next to its button.
+    public static int DownloadCount { get; private set; }
+    public static bool IsClaiming { get; private set; }
     private Task? _webReady;
     private bool _openHome = true;
 
@@ -213,5 +216,10 @@ public sealed partial class FabPage : Page
         _ => $"出现了没有预料到的错误（{ex.GetType().Name}：{ex.Message}），详情已写入日志。"
     };
 
-    private void UpdateActivity() => ActivityChanged?.Invoke(_jobs.Count > 0 || _claimCancel is not null);
+    private void UpdateActivity()
+    {
+        DownloadCount = _jobs.Count;
+        IsClaiming = _claimCancel is not null;
+        ActivityChanged?.Invoke(DownloadCount > 0 || IsClaiming);
+    }
 }

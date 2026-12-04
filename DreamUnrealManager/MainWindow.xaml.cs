@@ -60,12 +60,11 @@ public sealed partial class MainWindow : WindowEx
         this.SetForegroundWindow();
     }
 
-    /// <summary>真正退出：绕过“关闭到后台”拦截，清掉托盘图标后结束进程。</summary>
+    /// <summary>真正退出：绕过“关闭到后台”拦截，清掉托盘图标后结束进程。托盘菜单的「退出」和应用更新都走这里。</summary>
     public void ExitApplication()
     {
         _forceClose = true;
         TrayIconService.Hide();
-        AppLogService.Info("用户从托盘菜单退出应用", "App");
         Close();
     }
 
@@ -77,7 +76,11 @@ public sealed partial class MainWindow : WindowEx
 
     private void OnTrayExitRequested()
     {
-        _dispatcher.TryEnqueue(ExitApplication);
+        _dispatcher.TryEnqueue(() =>
+        {
+            AppLogService.Info("用户从托盘菜单退出应用", "App");
+            ExitApplication();
+        });
     }
 
     private void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)

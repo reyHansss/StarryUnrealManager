@@ -363,16 +363,34 @@
                         </controls:SettingsExpander.Items>
                     </controls:SettingsExpander>
 
-                    <!-- 当前版本和更新检查结果，有新版本时给出下载链接 -->
-                    <controls:SettingsCard x:Name="UpdateCard" Header="检查更新" Description="正在检查更新…">
-                        <controls:SettingsCard.HeaderIcon>
+                    <!-- 软件更新（启动后已在后台查过一次）：收起时一行状态，右边只放现在该点的那一个按钮；
+                         展开是各版本的更新内容 -->
+                    <controls:SettingsExpander x:Name="UpdateExpander" Header="软件更新">
+                        <controls:SettingsExpander.HeaderIcon>
                             <FontIcon Glyph="&#xE895;" />
-                        </controls:SettingsCard.HeaderIcon>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <HyperlinkButton x:Name="NewVersionLink" Content="下载新版本" Visibility="Collapsed" />
-                            <Button x:Name="CheckUpdateButton" Content="重新检查" Click="CheckUpdate_Click" />
-                        </StackPanel>
-                    </controls:SettingsCard>
+                        </controls:SettingsExpander.HeaderIcon>
+                        <controls:SettingsExpander.Description>
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="UpdateStatus" Text="正在检查更新…" TextWrapping="Wrap"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Style="{StaticResource CaptionTextBlockStyle}" />
+                                <ProgressBar x:Name="UpdateProgress" Width="240" HorizontalAlignment="Left" Visibility="Collapsed" />
+                            </StackPanel>
+                        </controls:SettingsExpander.Description>
+                        <Grid>
+                            <Button x:Name="UpdatePrimaryButton" Style="{StaticResource AccentButtonStyle}"
+                                    Visibility="Collapsed" Click="UpdateButton_Click" />
+                            <Button x:Name="UpdateSecondaryButton" Content="检查更新" Click="UpdateButton_Click" />
+                        </Grid>
+                        <controls:SettingsExpander.Items>
+                            <controls:SettingsCard HorizontalContentAlignment="Stretch" ContentAlignment="Left">
+                                <StackPanel Spacing="8" Margin="0,8,0,8">
+                                    <RichTextBlock x:Name="ReleaseNotesText" TextWrapping="Wrap" />
+                                    <HyperlinkButton x:Name="ReleaseChangesLink" Content="在 GitHub 上查看完整变更" Padding="0" />
+                                </StackPanel>
+                            </controls:SettingsCard>
+                        </controls:SettingsExpander.Items>
+                    </controls:SettingsExpander>
 
                 </StackPanel>
 

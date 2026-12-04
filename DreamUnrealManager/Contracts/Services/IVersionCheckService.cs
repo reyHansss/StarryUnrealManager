@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using DreamUnrealManager.Models;
 
 namespace DreamUnrealManager.Contracts.Services
 {
@@ -36,6 +37,12 @@ namespace DreamUnrealManager.Contracts.Services
 
         /// <summary>Release 页面地址，供 UI 跳转。</summary>
         public string? ReleaseUrl { get; init; }
+
+        /// <summary>远端最新发布的版本号、日期、更新说明和文件；检查失败时为 null。</summary>
+        public AppRelease? Release { get; init; }
+
+        /// <summary>有新版本时，比本机新的各个正式版，从新到旧；跳过了几个版本时每个都在里面。</summary>
+        public IReadOnlyList<AppRelease> NewReleases { get; init; } = [];
 
         public bool HasUpdate => Status == UpdateCheckStatus.UpdateAvailable;
     }

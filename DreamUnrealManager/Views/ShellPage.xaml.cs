@@ -54,6 +54,8 @@ public sealed partial class ShellPage : Page
         // Fab 下载在后台跑的时候同样挂一个小圆点
         FabPage.ActivityChanged += running =>
             FabNavItem.InfoBadge = running ? new InfoBadge() : null;
+        // 有新版本时侧栏的「设置」也挂一个，更新在「设置 → 关于」里
+        App.GetService<AppUpdateService>().Changed += UpdateSettingsBadge;
 
         // TODO: Set the title bar icon by updating /Assets/WindowIcon.ico.
         // A custom title bar is required for full window theme and Mica support.
@@ -70,6 +72,7 @@ public sealed partial class ShellPage : Page
     {
         TitleBarHelper.UpdateTitleBar(ActualTheme);
         UpdatePaneLayout(NavigationViewControl.IsPaneOpen);
+        UpdateSettingsBadge();
         // 先摆好初始位置再加过渡，启动时不会滑一下
         PageHeading.TranslationTransition = new Vector3Transition { Duration = PaneMotion };
         PaneToggleButton.TranslationTransition = new Vector3Transition { Duration = PaneMotion };
@@ -83,6 +86,13 @@ public sealed partial class ShellPage : Page
     private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
     {
         App.AppTitlebar = AppTitleBar;
+    }
+
+    // 设置项由 NavigationView 自己生成，加载后才拿得到
+    private void UpdateSettingsBadge()
+    {
+        if (NavigationViewControl.SettingsItem is NavigationViewItem settings)
+            settings.InfoBadge = App.GetService<AppUpdateService>().HasUpdate ? settings.InfoBadge ?? new InfoBadge() : null;
     }
 
     // 顶栏显示当前页的图标、标题、副标题和操作，页面里不再放大标题

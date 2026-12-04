@@ -1,12 +1,9 @@
-using System.Reflection;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DreamUnrealManager.Contracts.Services;
-using DreamUnrealManager.Helpers;
 using DreamUnrealManager.Services;
 using Microsoft.UI.Xaml;
-using Windows.ApplicationModel;
 
 namespace DreamUnrealManager.ViewModels;
 
@@ -50,22 +47,8 @@ public partial class SettingsViewModel : ObservableRecipient
             });
     }
 
-    private static string GetVersionDescription()
-    {
-        Version version;
-
-        if (RuntimeHelper.IsMSIX)
-        {
-            var packageVersion = Package.Current.Id.Version;
-            version = new(packageVersion.Major, packageVersion.Minor, packageVersion.Build, packageVersion.Revision);
-        }
-        else
-        {
-            version = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0, 0);
-        }
-
-        return $"Dream Unreal Manager - {version.Major}.{version.Minor}.{version.Build}.{version.Revision}";
-    }
+    // 和发布的 tag 同一个版本号，预发布版带着 -beta.1 这样的后缀
+    private static string GetVersionDescription() => $"版本 {App.AppVersion}";
 
     public BackgroundSettingsService BackgroundSettings { get; } = BackgroundSettingsService.Instance;
 }

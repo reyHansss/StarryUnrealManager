@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -6,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using DreamUnrealManager.Contracts.Services;
 using DreamUnrealManager.Helpers;
+using DreamUnrealManager.Models;
 
 namespace DreamUnrealManager.Services
 {
@@ -19,9 +21,16 @@ namespace DreamUnrealManager.Services
     {
         private const string Owner = "reyHansss";
         private const string Repo = "StarrryUnrealManager";
-        private const string ReleasesPage = $"https://github.com/{Owner}/{Repo}/releases/latest";
+        internal const string RepositoryUrl = $"https://github.com/{Owner}/{Repo}";
+        private const string ReleasesPage = $"{RepositoryUrl}/releases/latest";
+        private const string Api = $"https://api.github.com/repos/{Owner}/{Repo}";
+        // 只看正式版：/releases/latest 不返回预发布和草稿
+        private const string LatestReleaseApi = $"{Api}/releases/latest";
+        // 跳过了几个版本时，从发布列表里找出中间的版本
+        private const string ReleasesApi = $"{Api}/releases?per_page=30";
 
         // 静态复用：每次检查都 new HttpClient 会耗尽 socket，且丢失连接池与 DNS 刷新。
+        // 默认处理器按系统代理设置联网。
         private static readonly HttpClient Client = CreateClient();
 
         private static HttpClient CreateClient()
@@ -54,8 +63,7 @@ namespace DreamUnrealManager.Services
 
             try
             {
-                var url = $"https://api.github.com/repos/{Owner}/{Repo}/releases/latest";
-                using var response = await Client.GetAsync(url, cancellationToken).ConfigureAwait(false);
+                using var response = await Client.GetAsync(LatestReleaseApi, cancellationToken).ConfigureAwait(false);
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -83,9 +91,7 @@ namespace DreamUnrealManager.Services
                     return Failed(currentText, $"无法解析远端版本号 {tag}");
                 }
 
-                var htmlUrl = document.RootElement.TryGetProperty("html_url", out var urlElement)
-                    ? urlElement.GetString()
-                    : null;
+                var release = ReadRelease(document.RootElement, tag, latest);
 
                 var status = latest.CompareTo(current) switch
                 {
@@ -101,7 +107,11 @@ namespace DreamUnrealManager.Services
                     Status = status,
                     CurrentVersion = current.ToString(),
                     LatestVersion = latest.ToString(),
-                    ReleaseUrl = string.IsNullOrWhiteSpace(htmlUrl) ? ReleasesPage : htmlUrl
+                    ReleaseUrl = release.PageUrl,
+                    Release = release,
+                    NewReleases = status == UpdateCheckStatus.UpdateAvailable
+                        ? await ReadNewReleasesAsync(current, release, cancellationToken).ConfigureAwait(false)
+                        : []
                 };
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -119,6 +129,88 @@ namespace DreamUnrealManager.Services
                 return Failed(currentText, ex.Message);
             }
         }
+
+        /// <summary>读出应用内更新要用的字段：发布日期、更新说明，以及各文件的下载地址、大小和 SHA-256。</summary>
+        internal static AppRelease ReadRelease(JsonElement root, string tag, SemanticVersion version)
+        {
+            var assets = new List<AppReleaseAsset>();
+            if (root.TryGetProperty("assets", out var list) && list.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var asset in list.EnumerateArray())
+                {
+                    if (Text(asset, "name") is not { Length: > 0 } name ||
+                        !Uri.TryCreate(Text(asset, "browser_download_url"), UriKind.Absolute, out var url))
+                    {
+                        continue;
+                    }
+
+                    var size = asset.TryGetProperty("size", out var sizeElement) && sizeElement.TryGetInt64(out var bytes) ? bytes : 0;
+                    assets.Add(new AppReleaseAsset(name, url, size, AppUpdateFiles.ParseSha256(Text(asset, "digest"))));
+                }
+            }
+
+            DateTimeOffset? published = DateTimeOffset.TryParse(Text(root, "published_at"), CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal, out var date) ? date : null;
+            var page = Text(root, "html_url");
+            return new AppRelease(version, tag, published, Text(root, "body") ?? string.Empty,
+                string.IsNullOrWhiteSpace(page) ? ReleasesPage : page, assets);
+        }
+
+        // 读不到发布列表时只列最新的那一版，不影响更新本身
+        private static async Task<IReadOnlyList<AppRelease>> ReadNewReleasesAsync(SemanticVersion current, AppRelease latest,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                using var response = await Client.GetAsync(ReleasesApi, cancellationToken).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                {
+                    using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+                    return ReadNewReleases(document.RootElement, current, latest);
+                }
+
+                AppLogService.Warn($"读取发布列表失败: GitHub 返回 {(int)response.StatusCode}", "Update");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                AppLogService.Warn($"读取发布列表失败: {ex.Message}", "Update");
+            }
+
+            return [latest];
+        }
+
+        /// <summary>比本机新、不晚于最新版的正式版，从新到旧，跳过了几个版本时每个版本的更新说明都要列出来。</summary>
+        internal static IReadOnlyList<AppRelease> ReadNewReleases(JsonElement list, SemanticVersion current, AppRelease latest)
+        {
+            var releases = new List<AppRelease>();
+            if (list.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var element in list.EnumerateArray())
+                {
+                    if (Flag(element, "draft") || Flag(element, "prerelease") ||
+                        Text(element, "tag_name") is not { Length: > 0 } tag || !SemanticVersion.TryParse(tag, out var version) ||
+                        version <= current || version > latest.Version)
+                    {
+                        continue;
+                    }
+
+                    releases.Add(version == latest.Version ? latest : ReadRelease(element, tag, version));
+                }
+            }
+
+            if (!releases.Any(release => release.Version == latest.Version))
+            {
+                releases.Add(latest);
+            }
+
+            return releases.OrderByDescending(release => release.Version).ToList();
+        }
+
+        private static string? Text(JsonElement element, string name) =>
+            element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+        private static bool Flag(JsonElement element, string name) =>
+            element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
         private static UpdateCheckResult Failed(string currentVersion, string error) => new()
         {
