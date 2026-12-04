@@ -15,7 +15,7 @@
         <EnableMsixTooling>true</EnableMsixTooling>
         <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
         <WindowsPackageType>None</WindowsPackageType>
-        <Version>1.0.1</Version>
+        <Version>1.0.2</Version>
         <Title>Dream Unreal Manager</Title>
         <Company>64HzGames</Company>
         <Product>Dream Unreal Manager</Product>
