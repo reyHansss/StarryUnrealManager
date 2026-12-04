@@ -296,8 +296,8 @@ public sealed partial class FabPage : IFabCardHost
         RefreshIcon.Visibility = _refreshing ? Visibility.Collapsed : Visibility.Visible;
         RefreshRing.Visibility = _refreshing ? Visibility.Visible : Visibility.Collapsed;
         RefreshRing.IsActive = _refreshing;
-        // Signing out while something downloads would leave cards without an account.
-        SignOutItem.IsEnabled = _jobs.Count == 0;
+        // Signing out while something downloads or claims would pull the account from under it.
+        SignOutItem.IsEnabled = _jobs.Count == 0 && _claimCancel is null;
         UpdateLibraryView();
     }
 
@@ -347,7 +347,9 @@ public sealed partial class FabPage : IFabCardHost
             if (_signingInToFab && onFab)
             {
                 _signingInToFab = false;
-                await FabWebSession.SignInToFabAsync(sender);
+                // Best effort: a claim signs Fab in again by itself if this did not go through.
+                try { await FabWebSession.SignInToFabAsync(sender); }
+                catch (FabFailure ex) { AppLogService.Warn($"Fab 网页没有自动登录：{ex.Message}", "Fab"); }
             }
             if (!_loggingIn)
                 return;
@@ -371,7 +373,7 @@ public sealed partial class FabPage : IFabCardHost
 
     private async void SignOut_Click(object sender, RoutedEventArgs e)
     {
-        if (_jobs.Count > 0)
+        if (_jobs.Count > 0 || _claimCancel is not null)
             return;
         _session.SignOut();
         _cache = null;

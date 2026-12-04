@@ -26,6 +26,9 @@ public sealed partial class FabPage : Page
     {
         UpdateFolderNotice();
         UpdateAccount();
+        // The folder may have been chosen in Settings meanwhile.
+        if (_pending.Count > 0 && DownloadFolder() is not null)
+            ResumePendingDownloads();
         await LoadLibraryAsync();
     }
 

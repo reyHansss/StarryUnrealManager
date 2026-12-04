@@ -76,8 +76,10 @@ internal static class FabWebSession
 
     private const string SignInScript = """
         (async () => {
-            const me = await fetch('/i/users/me', { headers: { accept: 'application/json' } });
-            if (me.ok && (await me.json()).isAnonymous === false) return 'signed-in';
+            try {
+                const me = await fetch('/i/users/me', { headers: { accept: 'application/json' } });
+                if (me.ok && (await me.json()).isAnonymous !== true) return 'signed-in';
+            } catch { }
             const form = document.querySelector('form[action="/social/login/epic/"]');
             if (!form) return 'unavailable';
             const field = form.querySelector('input[name="csrfmiddlewaretoken"]');

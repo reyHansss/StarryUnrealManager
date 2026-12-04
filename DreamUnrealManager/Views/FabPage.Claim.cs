@@ -50,6 +50,7 @@ public sealed partial class FabPage
         }
         _claimTimer.Start();
         UpdateActivity();
+        UpdateAccount();
         UpdateClaim();
         var address = new Uri(source == FabClaimSource.LimitedTimeFree ? FabPromotion.Url(FabPromotion.Path) : FabWebSession.FabHome);
         try
@@ -108,6 +109,7 @@ public sealed partial class FabPage
             cancel.Dispose();
             _claimTimer.Stop();
             UpdateActivity();
+            UpdateAccount();
             // Listings that still need the web page, or failed, are shown at once.
             if (_claim is { } finished && finished.NeedsWeb + finished.Failed > 0)
                 ClaimResultsButton.IsChecked = true;

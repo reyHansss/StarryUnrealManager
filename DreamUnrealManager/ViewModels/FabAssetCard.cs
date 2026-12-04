@@ -67,6 +67,9 @@ public sealed class FabAssetCard : ObservableObject
 
     internal void Update(FabLibraryAsset asset)
     {
+        // A refresh brings new records for the same assets; only real changes redraw the card and its thumbnail.
+        if (Same(_asset, asset))
+            return;
         _asset = asset;
         Describe();
         OnPropertyChanged(nameof(Asset));
@@ -108,6 +111,14 @@ public sealed class FabAssetCard : ObservableObject
         State = state;
         IsExpanded = true;
     }
+
+    private static bool Same(FabLibraryAsset a, FabLibraryAsset b) =>
+        a.Id == b.Id && a.Namespace == b.Namespace && a.Title == b.Title && a.Seller == b.Seller && a.ListingType == b.ListingType
+        && a.DistributionMethod == b.DistributionMethod && a.Thumbnail == b.Thumbnail
+        && a.Versions.Select(Key).SequenceEqual(b.Versions.Select(Key));
+
+    private static string Key(FabProjectVersion version) =>
+        version.ArtifactId + "|" + string.Join(",", version.EngineVersions) + "|" + string.Join(",", version.TargetPlatforms);
 
     private void Describe()
     {
