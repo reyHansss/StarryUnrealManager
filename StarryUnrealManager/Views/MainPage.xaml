@@ -1,0 +1,177 @@
+<Page
+    x:Class="StarryUnrealManager.Views.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:StarryUnrealManager.Models"
+    xmlns:helpers="using:StarryUnrealManager.Helpers">
+
+    <Page.Resources>
+        <helpers:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+        <!-- 常用功能磁贴：卡片外观的按钮，图标在上，标题和说明在下 -->
+        <Style x:Key="HomeTileButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="helpers:ButtonMotion.IsEnabled" Value="True" />
+            <Setter Property="helpers:ButtonMotion.Lift" Value="True" />
+        </Style>
+
+        <DataTemplate x:Key="FavoriteProjectTemplate" x:DataType="models:ProjectInfo">
+            <Border Style="{StaticResource SubCardStyle}" Margin="0,0,0,8" Padding="10">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Width="44" Height="44" CornerRadius="4">
+                        <Image Source="{x:Bind ProjectIconPath}" Stretch="UniformToFill" ImageFailed="ProjectImage_ImageFailed" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{x:Bind EngineDisplayName}" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                        <Button Tag="{x:Bind}" Click="QuickLaunchFavoriteProject_Click"
+                                AutomationProperties.Name="启动项目" ToolTipService.ToolTip="启动项目">
+                            <FontIcon Glyph="&#xEDDA;" FontSize="16" />
+                        </Button>
+                        <Button Tag="{x:Bind}" Click="OpenWithIDE_OnClick"
+                                AutomationProperties.Name="在 IDE 中打开" ToolTipService.ToolTip="在 IDE 中打开"
+                                Visibility="{x:Bind IsCPlusPlusProject, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <FontIcon Glyph="&#xEB7E;" FontSize="16" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                  HorizontalContentAlignment="Stretch">
+        <!-- 窗口较窄时常用功能改成两列 -->
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="WideLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="1000" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="NarrowLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="ProjectsTile.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="EnginesTile.(Grid.Column)" Value="2" />
+                        <Setter Target="EnginesTile.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="BuildTile.(Grid.Row)" Value="1" />
+                        <Setter Target="BuildTile.(Grid.Column)" Value="0" />
+                        <Setter Target="BuildTile.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="FabTile.(Grid.Row)" Value="1" />
+                        <Setter Target="FabTile.(Grid.Column)" Value="2" />
+                        <Setter Target="FabTile.(Grid.ColumnSpan)" Value="2" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
+        <Grid Padding="24,24,24,32">
+            <StackPanel x:Name="ContentArea" MaxWidth="1120" Spacing="24">
+
+                <!-- 抬头：应用名和简介；版本和更新状态在设置的「关于」里 -->
+                <Border Style="{StaticResource CardStyle}" Padding="24" SizeChanged="HeroCard_SizeChanged">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Image x:Name="HeroIcon" Source="ms-appx:///Assets/StarryUnrealManager.png" Width="64" Height="64"
+                               Margin="0,0,20,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="Starry Unreal Manager" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="WrapWholeWords" />
+                            <TextBlock Text="虚幻引擎的项目、引擎版本、插件构建和 Fab 资产，在这里一起管理。" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 常用功能：Tag 是要打开的页面 -->
+                <StackPanel Spacing="12">
+                    <TextBlock Text="常用功能" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                        <Button x:Name="ProjectsTile" Style="{StaticResource HomeTileButtonStyle}" Click="HomeTile_Click"
+                                Tag="StarryUnrealManager.ViewModels.LauncherViewModel">
+                            <StackPanel Spacing="10">
+                                <FontIcon Glyph="&#xE7FC;" FontSize="24" HorizontalAlignment="Left"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="项目" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="打开、启动和收藏 UE 项目" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="EnginesTile" Grid.Column="1" Style="{StaticResource HomeTileButtonStyle}" Click="HomeTile_Click"
+                                Tag="StarryUnrealManager.ViewModels.UnrealLauncherViewModel">
+                            <StackPanel Spacing="10">
+                                <FontIcon Glyph="&#xF158;" FontSize="24" HorizontalAlignment="Left"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="引擎" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="管理已安装的引擎版本" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BuildTile" Grid.Column="2" Style="{StaticResource HomeTileButtonStyle}" Click="HomeTile_Click"
+                                Tag="StarryUnrealManager.ViewModels.PluginsBuildViewModel">
+                            <StackPanel Spacing="10">
+                                <FontIcon Glyph="&#xEC7A;" FontSize="24" HorizontalAlignment="Left"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="构建" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="插件打包和引擎模块编译" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="FabTile" Grid.Column="3" Style="{StaticResource HomeTileButtonStyle}" Click="HomeTile_Click"
+                                Tag="StarryUnrealManager.ViewModels.FabViewModel">
+                            <StackPanel Spacing="10">
+                                <Viewbox Width="24" Height="24" HorizontalAlignment="Left">
+                                    <PathIcon x:Name="FabTileIcon" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                </Viewbox>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Fab" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="下载已购资产和领取限免" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+
+                <!-- 我的收藏 -->
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="我的收藏" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       AutomationProperties.HeadingLevel="Level2" />
+                            <HyperlinkButton Grid.Column="1" Content="全部项目" Click="HomeTile_Click"
+                                             Tag="StarryUnrealManager.ViewModels.LauncherViewModel" />
+                        </Grid>
+                        <StackPanel x:Name="EmptyFavorites" Spacing="4">
+                            <TextBlock Text="还没有收藏的项目" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="在「项目」页点项目上的星标收藏，之后可以在这里一键启动。" TextWrapping="Wrap"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{x:Bind FavoritesProjects}"
+                                      ItemTemplate="{StaticResource FavoriteProjectTemplate}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

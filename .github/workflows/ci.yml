@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SOLUTION_PATH: DreamUnrealManager.sln
+  SOLUTION_PATH: StarryUnrealManager.sln
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'

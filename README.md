@@ -1,7 +1,7 @@
-# Dream Unreal Manager
+# Starry Unreal Manager
 
 <p align="center">
-  <img src="./DreamUnrealManager/Assets/DreamUnrealManager.png" alt="Dream Unreal Manager Logo" width="120" />
+  <img src="./StarryUnrealManager/Assets/StarryUnrealManager.png" alt="Starry Unreal Manager Logo" width="120" />
 </p>
 
 <p align="center">
@@ -12,13 +12,13 @@
   <img src="https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 8" />
   <img src="https://img.shields.io/badge/WinUI-3-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="WinUI 3" />
   <img src="https://img.shields.io/badge/Windows-10%2F11-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-1.0.2-22C55E?style=for-the-badge" alt="Version 1.0.2" />
+  <img src="https://img.shields.io/badge/Version-2.0.0-22C55E?style=for-the-badge" alt="Version 2.0.0" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/reyHansss/StarrryUnrealManager/actions/workflows/ci.yml"><img src="https://github.com/reyHansss/StarrryUnrealManager/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/reyHansss/StarrryUnrealManager/actions/workflows/release.yml"><img src="https://github.com/reyHansss/StarrryUnrealManager/actions/workflows/release.yml/badge.svg" alt="Release" /></a>
-  <a href="https://github.com/reyHansss/StarrryUnrealManager/releases/latest"><img src="https://img.shields.io/github/v/release/reyHansss/StarrryUnrealManager?include_prereleases&label=latest" alt="Latest Release" /></a>
+  <a href="https://github.com/reyHansss/StarryUnrealManager/actions/workflows/ci.yml"><img src="https://github.com/reyHansss/StarryUnrealManager/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/reyHansss/StarryUnrealManager/actions/workflows/release.yml"><img src="https://github.com/reyHansss/StarryUnrealManager/actions/workflows/release.yml/badge.svg" alt="Release" /></a>
+  <a href="https://github.com/reyHansss/StarryUnrealManager/releases/latest"><img src="https://img.shields.io/github/v/release/reyHansss/StarryUnrealManager?include_prereleases&label=latest" alt="Latest Release" /></a>
 </p>
 
 ---
@@ -36,7 +36,7 @@
 
 ## 项目简介
 
-Dream Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦以下场景：
+Starry Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦以下场景：
 
 - 管理本地 `.uproject` 并快速启动
 - 管理多个 Unreal Engine 安装目录
@@ -73,6 +73,8 @@ Dream Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦�
 
 ## Gallery
 
+以下画面来自 Starry Unreal Manager v2.0.0 的实际运行，使用匿名样例配置。
+
 | 主页 | 项目启动器 |
 | --- | --- |
 | ![Gallery Main](./Images/Main.png) | ![Gallery Launcher](./Images/ProjectLauncher.png) |
@@ -87,6 +89,12 @@ Dream Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦�
 
 ## 快速开始
 
+### 从 v1.x 升级
+
+请从 [GitHub Releases](https://github.com/reyHansss/StarryUnrealManager/releases) 手动下载 v2 的 `StarryUnrealManager-v2.0.0-win-x64-Setup.exe`。已有安装版可以使用原安装目录运行安装包。免安装版请将 `StarryUnrealManager-v2.0.0-win-x64.zip` 解压到新目录，再运行 `StarryUnrealManager.exe`。
+
+v2 从新配置开始。主题和其他设置恢复默认，项目和引擎需重新添加，Fab 需重新登录。旧配置和旧 WebView2 目录仍留在原处。v1.x 到 v2.0.0 使用上述手动步骤。
+
 ### 环境要求
 
 - Windows 10/11（建议 Windows 11）
@@ -95,26 +103,28 @@ Dream Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦�
 
 ### 构建与运行
 
+在 Visual Studio Developer PowerShell 中编译并生成可运行的 Debug x64 目录。
+
 ```powershell
-dotnet restore .\DreamUnrealManager.sln
-dotnet build .\DreamUnrealManager.sln -c Debug
-dotnet run --project .\DreamUnrealManager\DreamUnrealManager.csproj -c Debug -f net8.0-windows10.0.22000.0
+msbuild .\StarryUnrealManager\StarryUnrealManager.csproj -restore -t:Publish `
+  "-p:Configuration=Debug;Platform=x64;RuntimeIdentifier=win-x64;SelfContained=true;WindowsAppSDKSelfContained=true;PublishDir=$PWD\publish\debug-x64"
+.\publish\debug-x64\StarryUnrealManager.exe
 ```
 
 ### 运行测试
 
 ```powershell
-dotnet test .\DreamUnrealManager.sln -c Debug -p:Platform=x64
+dotnet test .\StarryUnrealManager.sln -c Debug -p:Platform=x64
 ```
 
 ### 命令行用法
 
 ```powershell
 # 在项目列表中定位指定项目
-DreamUnrealManager.exe "D:\Games\MyGame\MyGame.uproject"
+StarryUnrealManager.exe "D:\Games\MyGame\MyGame.uproject"
 
 # 直接启动该项目的编辑器
-DreamUnrealManager.exe --launch "D:\Games\MyGame\MyGame.uproject"
+StarryUnrealManager.exe --launch "D:\Games\MyGame\MyGame.uproject"
 ```
 
 命令行指定的项目若不在列表中会自动加入。设置页可以把程序注册进
@@ -134,26 +144,32 @@ DreamUnrealManager.exe --launch "D:\Games\MyGame\MyGame.uproject"
 ### 发布一个新版本
 
 ```powershell
-pwsh ./tools/release.ps1 -Version 0.3.2 -Push
+pwsh ./tools/release.ps1 -Version 2.0.1 -Push
 ```
 
-脚本会更新 `DreamUnrealManager.csproj` 的 `<Version>` 与 README 徽章，提交并打出 `v0.3.2`
+脚本会更新 `StarryUnrealManager.csproj` 的 `<Version>` 与 README 徽章，提交并打出 `v2.0.1`
 标签后推送；也可以省略 `-Push` 先在本地确认，再手动推送。手工发布同样可行：
 
 ```powershell
-git tag -a v0.3.2 -m "Dream Unreal Manager v0.3.2"
-git push origin v0.3.2
+git tag -a v2.0.1 -m "Starry Unreal Manager v2.0.1"
+git push origin v2.0.1
+```
+
+v2.0.0 的版本号已在改名提交中更新，正式发布时直接在该提交打标签。如果标签推送后没有自动运行，在同一标签上运行以下命令。
+
+```powershell
+gh workflow run release.yml --repo reyHansss/StarryUnrealManager --ref v2.0.0 -f version=2.0.0
 ```
 
 ### 标签推送后发生了什么
 
-1. 从标签解析版本号（`v0.3.2` → `0.3.2`），并以 `-p:Version` 注入构建，
+1. 从标签解析版本号（`v2.0.0` → `2.0.0`），并以 `-p:Version` 注入构建，
    保证程序内的版本检查与 Release 标签一致。
 2. `dotnet publish -c Release -r win-x64`，self-contained + ReadyToRun。
 3. 产出两份分发物并各自生成 `.sha256` 校验和：
-   - `DreamUnrealManager-v0.3.2-win-x64.zip` —— 免安装版，解压即用
-   - `DreamUnrealManager-v0.3.2-win-x64-Setup.exe` —— 安装包，由
-     [`installer/DreamUnrealManager.iss`](installer/DreamUnrealManager.iss) 编译，
+   - `StarryUnrealManager-v2.0.0-win-x64.zip` —— 免安装版，解压即用
+   - `StarryUnrealManager-v2.0.0-win-x64-Setup.exe` —— 安装包，由
+     [`installer/StarryUnrealManager.iss`](installer/StarryUnrealManager.iss) 编译，
      默认按当前用户安装（无需 UAC），带开始菜单快捷方式与卸载程序，
      向导中可切换为所有用户安装
 4. 用自动生成的更新日志创建 Release 并上传产物；带后缀的标签
@@ -164,7 +180,7 @@ git push origin v0.3.2
 
 ### 应用内更新
 
-「设置 → 关于 → 软件更新」读取 `releases/latest`（只看正式版）。启动后在后台查一次，有新版本时侧栏「设置」挂一个圆点。
+v2 及以后使用新名称的产物更新。「设置 → 关于 → 软件更新」读取 `releases/latest`（只看正式版）。启动后在后台查一次，有新版本时侧栏「设置」挂一个圆点。
 点 **更新** 时先重新取一次最新版本，再按安装方式下载：目录里有 `unins000.exe` 的安装版下 `-Setup.exe`，
 解压即用的版本下 `.zip`；下完用 API 返回的 `digest`（没有时读同名 `.sha256`）校验 SHA-256，不符就删掉。
 **重启并更新** 时，安装版带 `/VERYSILENT /WAITPID=<进程号> /RELAUNCH` 静默安装，装完重新打开；
@@ -174,16 +190,16 @@ zip 版由程序内置的脚本等程序退出后覆盖文件再打开，不删�
 发布新版本时注意：
 
 - 版本号以 tag 为准（`vX.Y.Z`），流水线把它写进程序，应用按它和最新发布比较。
-- 产物文件名保持 `DreamUnrealManager-vX.Y.Z-win-x64-Setup.exe`、`DreamUnrealManager-vX.Y.Z-win-x64.zip` 和各自的 `.sha256`，应用按这个后缀挑包。
+- 产物文件名保持 `StarryUnrealManager-vX.Y.Z-win-x64-Setup.exe`、`StarryUnrealManager-vX.Y.Z-win-x64.zip` 和各自的 `.sha256`，新版更新器同时检查产物名称前缀、架构和安装类型。
 - 更新说明里写一节 `## 更新内容`（列表）。应用里只显示这一节，跨了几个版本时逐版列出；安装说明和完整变更只在网页上显示。
-- 安装包的 `AppId` 和 `[Code]` 里的 `/WAITPID`、`/RELAUNCH` 不要改，已发布的旧版本靠它们自动更新。
+- 安装包的 `AppId` 和 `[Code]` 里的 `/WAITPID`、`/RELAUNCH` 不要改，安装器靠 AppId 识别同一个应用，新版更新器用这两个参数等待退出并在安装后重启。
 
 ## 配置与数据文件
 
 程序默认写入以下目录：
 
 ```text
-%LOCALAPPDATA%\DreamUnrealManager\
+%LOCALAPPDATA%\StarryUnrealManager\
 ```
 
 常见文件：
@@ -204,13 +220,13 @@ zip 版由程序内置的脚本等程序退出后覆盖文件再打开，不删�
 ## 项目结构
 
 ```text
-DreamUnrealManager/
+StarryUnrealManager/
 ├─ .github/workflows/           # CI 构建与 Release 发布流水线
 ├─ installer/                   # Inno Setup 安装包脚本
-├─ DreamUnrealManager/          # WinUI 主项目（Views / Services / ViewModels）
-├─ DreamUnrealManager.Core/     # 核心公共库
-├─ DreamUnrealManager.Tests/    # 单元测试（xUnit，随 CI 一起跑）
+├─ StarryUnrealManager/          # WinUI 主项目（Views / Services / ViewModels）
+├─ StarryUnrealManager.Core/     # 核心公共库
+├─ StarryUnrealManager.Tests/    # 单元测试（xUnit，随 CI 一起跑）
 ├─ tools/release.ps1            # 版本号更新 + 打 tag 助手
-├─ DreamUnrealManager.sln       # 解决方案
+├─ StarryUnrealManager.sln       # 解决方案
 └─ README.md                    # 当前说明文档
 ```

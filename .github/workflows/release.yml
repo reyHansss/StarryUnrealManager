@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: '版本号，例如 0.3.2（手动运行只产出构建产物，不创建 Release）'
+        description: '版本号，例如 2.0.0（手动运行只产出构建产物，不创建 Release）'
         required: true
         default: '0.0.0'
 
@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 env:
-  PROJECT_PATH: DreamUnrealManager/DreamUnrealManager.csproj
+  PROJECT_PATH: StarryUnrealManager/StarryUnrealManager.csproj
   TARGET_FRAMEWORK: net8.0-windows10.0.22000.0
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
@@ -72,7 +72,7 @@ jobs:
           Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
           Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tag"
           Add-Content -Path $env:GITHUB_OUTPUT -Value "assembly_version=$numeric.0"
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "package_name=DreamUnrealManager-$tag-$($env:RID)"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "package_name=StarryUnrealManager-$tag-$($env:RID)"
 
           Write-Host "版本 $version / 标签 $tag / 程序集版本 $numeric.0"
 
@@ -128,7 +128,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           $zip = Join-Path (Resolve-Path artifacts).Path "$name.zip"
 
-          # 从输出目录内打包，确保 v1.0.0 的更新器能在 zip 根目录找到程序。
+          # 从输出目录内打包，让更新器在 zip 根目录找到程序。
           if (Get-Command 7z -ErrorAction SilentlyContinue) {
             Push-Location $src
             try {
@@ -178,7 +178,7 @@ jobs:
             "/DSourceDir=$root\publish\$($env:RID)" `
             "/DOutputDir=$root\artifacts" `
             "/DOutputName=$($env:PACKAGE_NAME)-Setup" `
-            "installer\DreamUnrealManager.iss"
+            "installer\StarryUnrealManager.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败，退出码 $LASTEXITCODE" }
 
       - name: 生成 SHA256 校验和
@@ -196,7 +196,7 @@ jobs:
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
-          name: DreamUnrealManager-${{ matrix.rid }}
+          name: StarryUnrealManager-${{ matrix.rid }}
           path: artifacts/*
           if-no-files-found: error
           retention-days: 14
@@ -210,7 +210,7 @@ jobs:
       - name: 下载全部构建产物
         uses: actions/download-artifact@v4
         with:
-          pattern: DreamUnrealManager-*
+          pattern: StarryUnrealManager-*
           path: artifacts
           merge-multiple: true
 
@@ -236,7 +236,7 @@ jobs:
           else
             gh release create "$TAG" artifacts/* \
               --repo "$REPO" \
-              --title "Dream Unreal Manager $TAG" \
+              --title "Starry Unreal Manager $TAG" \
               --generate-notes \
               "${flags[@]}"
           fi

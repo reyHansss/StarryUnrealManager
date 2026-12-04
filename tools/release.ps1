@@ -7,11 +7,11 @@
     仓库并打出 vX.Y.Z 标签。推送标签即触发发布流水线。
 
 .EXAMPLE
-    pwsh ./tools/release.ps1 -Version 0.3.2
+    pwsh ./tools/release.ps1 -Version 2.0.1
     # 本地完成版本提交与打 tag，随后按提示手动推送
 
 .EXAMPLE
-    pwsh ./tools/release.ps1 -Version 0.3.2 -Push
+    pwsh ./tools/release.ps1 -Version 2.0.1 -Push
     # 一步到位：提交、打 tag 并推送，直接触发 CI 发布
 #>
 [CmdletBinding()]
@@ -50,7 +50,7 @@ try {
         throw "标签 $tag 已存在"
     }
 
-    $csproj = 'DreamUnrealManager/DreamUnrealManager.csproj'
+    $csproj = 'StarryUnrealManager/StarryUnrealManager.csproj'
     $readme = 'README.md'
 
     $csprojText = Get-Content $csproj -Raw
@@ -62,7 +62,8 @@ try {
 
     # README 顶部的版本徽章
     $readmeText = Get-Content $readme -Raw
-    $badge = [regex]::Replace($readmeText, 'Version-[0-9][^-]*-22C55E', "Version-$Version-22C55E", 1)
+    $badge = [regex]::Replace($readmeText, 'Version-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?-22C55E', "Version-$Version-22C55E", 1)
+    $badge = [regex]::Replace($badge, 'alt="Version [^"]+"', "alt=""Version $Version""", 1)
     if ($badge -ne $readmeText) {
         Write-TextPreservingBom -Path (Resolve-Path $readme) -Content $badge
     }
@@ -72,7 +73,7 @@ try {
 
     git add -- $csproj $readme
     git commit -m "release: $tag"
-    git tag -a $tag -m "Dream Unreal Manager $tag"
+    git tag -a $tag -m "Starry Unreal Manager $tag"
 
     if ($Push) {
         $branch = (git rev-parse --abbrev-ref HEAD).Trim()

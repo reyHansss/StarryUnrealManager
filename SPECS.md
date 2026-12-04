@@ -6,7 +6,7 @@ Fab 页有「资产库」和「网页」两个视图，在顶栏右侧切换；�
 
 进入 Fab 页时，应用在后台用和网页视图相同的 WebView2 环境与配置文件打开 Epic 的授权跳转页。网页里已登录 Epic 时直接取得授权码，换成下载令牌并显示资产库，不需要点击。没登录时，工具条右端和空的资产库显示 **登录**：网页视图打开 Epic 官方登录页，登录完成后自动回到资产库，并在后台用同一个 Epic 会话登录 Fab 网页。下载令牌只保存在内存；令牌请求沿用 `fab-chrome-extension-main` 的客户端和流程，访问令牌与刷新令牌长度上限为 16 KiB，错误里只显示字段名和长度。
 
-资产库列表缓存在 `%LOCALAPPDATA%\DreamUnrealManager\FabLibraryCache.json`，只存账号 ID、显示名，以及资产的名称、作者、分类、缩略图地址和版本信息，不存令牌。打开页面先显示缓存；没有缓存、缓存超过 24 小时或账号不同时，连上账号后在后台刷新。刷新按钮随时重新读取；遇到 429 或 5xx 时按 `Retry-After`（最多 30 秒）或 0.5 秒起的退避重试 3 次。
+资产库列表缓存在 `%LOCALAPPDATA%\StarryUnrealManager\FabLibraryCache.json`，只存账号 ID、显示名，以及资产的名称、作者、分类、缩略图地址和版本信息，不存令牌。打开页面先显示缓存；没有缓存、缓存超过 24 小时或账号不同时，连上账号后在后台刷新。刷新按钮随时重新读取；遇到 429 或 5xx 时按 `Retry-After`（最多 30 秒）或 0.5 秒起的退避重试 3 次。
 
 工具条是一张卡片，和资产卡片同底色（跟随卡片不透明度设置）、同圆角，左右和卡片网格对齐。从左到右是搜索（名称、发布者）、类型筛选、引擎版本筛选、「x / y 项」计数，右端是一键入库、账号名和刷新；窗口不够宽时筛选换到第二行，仍在同一张卡片里，再窄时一键入库和账号只显示图标，名称留在提示文字里。类型和引擎版本只列出资产库里出现的值。账号名的菜单有 **打开下载目录** 和 **退出登录**：退出登录清除内存令牌、资产库缓存，以及网页配置文件里的 Cookie 和站点数据，下载进行中时不可用。
 
@@ -39,7 +39,7 @@ Fab 页有「资产库」和「网页」两个视图，在顶栏右侧切换；�
 
 同时最多处理 3 件商品，相邻请求至少间隔 200 毫秒，0 元结算一次一件。遇到 429 时所有请求一起暂停，等待从 30 秒起每次翻倍、最长 5 分钟，`Retry-After` 更长时以它为准。没有当前应付为 0 的许可的商品不会自动购买，只列出来供 **在网页打开**。
 
-**设置 → Fab → 全部免费完整扫描** 决定全部免费读多远：**只扫新上架（默认）** 一个列表连续 3 页没有新入库就停；**完整扫描** 每次扫到最后一页，每页只发列表和批量状态两个请求，未拥有的才读详情。完整扫描每读完一页把各列表的游标存进 `%LOCALAPPDATA%\DreamUnrealManager\FabClaimScan.json`（只有游标、页数和时间），中途停止、限流或关掉应用后下次从那里接着扫，整轮扫完删掉这个文件。进度标题写明这次是「完整扫描」「完整扫描（接着上次的位置）」还是「只扫新上架」，并显示正在读哪个列表的第几页。2026-12-05 按公开列表统计：UE 免费 189 页（4523 件），Quixel Megascans 免费 967 页（23207 件），全部已拥有时一次完整扫描约 2312 个请求。
+**设置 → Fab → 全部免费完整扫描** 决定全部免费读多远：**只扫新上架（默认）** 一个列表连续 3 页没有新入库就停；**完整扫描** 每次扫到最后一页，每页只发列表和批量状态两个请求，未拥有的才读详情。完整扫描每读完一页把各列表的游标存进 `%LOCALAPPDATA%\StarryUnrealManager\FabClaimScan.json`（只有游标、页数和时间），中途停止、限流或关掉应用后下次从那里接着扫，整轮扫完删掉这个文件。进度标题写明这次是「完整扫描」「完整扫描（接着上次的位置）」还是「只扫新上架」，并显示正在读哪个列表的第几页。2026-12-05 按公开列表统计：UE 免费 189 页（4523 件），Quixel Megascans 免费 967 页（23207 件），全部已拥有时一次完整扫描约 2312 个请求。
 
 进度显示「已入库 N · 已拥有 M · 失败 K」，有需要网页处理的商品时加上数量，限流时显示倒计时，可以 **停止**。结束后 **查看结果** 列出入库、需在网页处理和失败的商品，**在网页打开** 在网页视图打开商品页；有需要处理或失败的商品时结果自动展开。入库进度、结果和资产库的出错提示只在资产库视图显示，不占网页视图；入库在后台进行，切页不中断，侧栏 Fab 项显示圆点，在网页视图时顶栏「资产库」右上角也挂一个圆点；有新入库时资产库自动刷新。
 
@@ -49,16 +49,18 @@ Fab 页有「资产库」和「网页」两个视图，在顶栏右侧切换；�
 
 ## 本机检查
 
-在 Visual Studio Developer PowerShell 中构建并发布自包含 Debug x64 版本。发布目录中运行 `DreamUnrealManager.exe`。
+在 Visual Studio Developer PowerShell 中构建并发布自包含 Debug x64 版本。发布目录中运行 `StarryUnrealManager.exe`。
 
 ```powershell
-msbuild .\DreamUnrealManager\DreamUnrealManager.csproj -restore -t:Publish `
+msbuild .\StarryUnrealManager\StarryUnrealManager.csproj -restore -t:Publish `
   "-p:Configuration=Debug;Platform=x64;RuntimeIdentifier=win-x64;SelfContained=true;WindowsAppSDKSelfContained=true"
 ```
+
+界面截图使用自包含 Debug x64 包。在上面的 MSBuild 参数中追加 `StarryFixture=true`，并在启动前把 `STARRYUNREALMANAGER_FIXTURE_PROFILE` 设为专用目录的绝对路径。该变量只在显式启用样例支持的 Debug 构建中生效。应用配置放在专用目录的 `StarryUnrealManager` 子目录，Fab WebView2 使用该目录下单独的配置文件夹，Horde 从专用目录读取 BuildConfiguration.xml。截图模式跳过自动引擎检测、通知注册、软件更新检查和 Horde 的自动系统查询。截图使用合成项目与引擎，只浏览界面。
 
 在常用窗口和最窄窗口（500 DIP）核对资产库工具条、卡片网格、下载中的卡片和一键入库进度。下载解析、分块调度和入库流程可以运行下面筛选的 .NET 测试；促销区解析的 DOM 测试使用合成页面，需要 Node.js 22 或更新版本和 Microsoft Edge。
 
 ```powershell
-dotnet test .\DreamUnrealManager.Tests\DreamUnrealManager.Tests.csproj -p:Platform=x64 -r win-x64 --filter "FullyQualifiedName~FabOAuthTests|FullyQualifiedName~FabDownloadTests|FullyQualifiedName~FabPromotionTests"
-node --test .\DreamUnrealManager.Tests\FabPromotionDom.test.mjs
+dotnet test .\StarryUnrealManager.Tests\StarryUnrealManager.Tests.csproj -p:Platform=x64 -r win-x64 --filter "FullyQualifiedName~FabOAuthTests|FullyQualifiedName~FabDownloadTests|FullyQualifiedName~FabPromotionTests"
+node --test .\StarryUnrealManager.Tests\FabPromotionDom.test.mjs
 ```

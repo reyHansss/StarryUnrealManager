@@ -1,0 +1,10 @@
+﻿{
+    "profiles": {
+      "StarryUnrealManager (Package)": {
+        "commandName": "MsixPackage"
+      },
+      "StarryUnrealManager (Unpackaged)": {
+        "commandName": "Project"
+      }
+    }
+}
