@@ -34,11 +34,15 @@ internal static class AppUpdateFiles
         return hash.Length == 64 && hash.All(Uri.IsHexDigit) ? hash.ToLowerInvariant() : null;
     }
 
-    /// <summary>zip 里的程序在根目录；万一以后多套一层文件夹，也认那一层。</summary>
+    /// <summary>从 zip 根目录沿唯一的包装目录查找程序。</summary>
     internal static string? FindAppRoot(string folder)
     {
-        if (File.Exists(Path.Combine(folder, ExeName)))
-            return folder;
-        return Directory.GetDirectories(folder) is [var only] && File.Exists(Path.Combine(only, ExeName)) ? only : null;
+        while (!File.Exists(Path.Combine(folder, ExeName)))
+        {
+            if (Directory.GetDirectories(folder) is not [var child])
+                return null;
+            folder = child;
+        }
+        return folder;
     }
 }

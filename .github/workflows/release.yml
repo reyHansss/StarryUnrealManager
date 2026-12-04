@@ -126,12 +126,18 @@ jobs:
           $name = $env:PACKAGE_NAME
           $src  = "publish/$($env:RID)"
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-          $zip = "artifacts/$name.zip"
+          $zip = Join-Path (Resolve-Path artifacts).Path "$name.zip"
 
-          # 自解压目录较大，优先用 runner 自带的 7z，明显快于 Compress-Archive。
+          # 从输出目录内打包，确保 v1.0.0 的更新器能在 zip 根目录找到程序。
           if (Get-Command 7z -ErrorAction SilentlyContinue) {
-            7z a -tzip -mx=5 "$zip" "$src/*" | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "7z 打包失败，退出码 $LASTEXITCODE" }
+            Push-Location $src
+            try {
+              7z a -tzip -mx=5 "$zip" '*' | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw "7z 打包失败，退出码 $LASTEXITCODE" }
+            }
+            finally {
+              Pop-Location
+            }
           }
           else {
             Compress-Archive -Path "$src/*" -DestinationPath $zip -CompressionLevel Optimal
