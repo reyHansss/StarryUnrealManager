@@ -73,19 +73,13 @@ Starry Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦�
 
 ## Gallery
 
-以下画面来自 Starry Unreal Manager v2.0.0 的实际运行，使用匿名样例配置。
+Starry Unreal Manager v2.0.0 实际运行截图，使用匿名样例配置。
 
-| 主页 | 项目启动器 |
-| --- | --- |
-| ![Gallery Main](./Images/Main.png) | ![Gallery Launcher](./Images/ProjectLauncher.png) |
+![Starry Unreal Manager 主页](./Images/Main.png)
 
-| 引擎管理 | 插件构建 |
+| 侧栏展开 | 侧栏收起 |
 | --- | --- |
-| ![Gallery Unreal Launcher](./Images/UnrealLauncher.png) | ![Gallery Plugins Build](./Images/PluginsBuild.png) |
-
-| Horde 管理 | 设置页面 |
-| --- | --- |
-| ![Gallery Unreal Horde](./Images/Horde.png) | ![Gallery Settings](./Images/Settings.png) |
+| ![侧栏展开](./Images/SidebarExpanded.png) | ![侧栏收起](./Images/SidebarCollapsed.png) |
 
 ## 快速开始
 
