@@ -77,7 +77,7 @@ Starry Unreal Manager v2.0.0 实际运行截图，使用匿名样例配置。
 
 ![Starry Unreal Manager 主页](./Images/Main.png)
 
-| 侧栏展开 | 侧栏收起 |
+| 侧栏展开（左上角实拍） | 侧栏收起（左上角实拍） |
 | --- | --- |
 | ![侧栏展开](./Images/SidebarExpanded.png) | ![侧栏收起](./Images/SidebarCollapsed.png) |
 
