@@ -153,7 +153,7 @@ public sealed partial class FabPage
 
     private async Task<bool> NavigatePromotionAsync(string path, CancellationToken token)
     {
-        await FabWebView.EnsureCoreWebView2Async().AsTask(token).WaitAsync(BrowserTimeout, token);
+        await EnsureWebAsync().WaitAsync(BrowserTimeout, token);
         var web = FabWebView.CoreWebView2;
         if (!ReferenceEquals(_promotionWeb, web))
         {

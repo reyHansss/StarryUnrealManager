@@ -1,254 +1,152 @@
 using System.Diagnostics;
-using System.Text.Json;
 using DreamUnrealManager.Services;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.Web.WebView2.Core;
-using Windows.Storage;
+using DreamUnrealManager.ViewModels;
+using Microsoft.UI.Dispatching;
 
 namespace DreamUnrealManager.Views;
 
 public sealed partial class FabPage
 {
-    private readonly FabAuthSession _fabSession = new();
-    private readonly FabOAuthClient _fabOAuth = new();
-    private FabDownloadService? _fabService;
-    private FabLibraryAsset[] _fabAssets = [];
-    private CancellationTokenSource? _fabOperation;
-    private string? _fabResult;
+    private readonly List<DownloadJob> _jobs = [];
+    // Versions picked before the account or the download folder was ready; they start as soon as it is.
+    private readonly List<(FabAssetCard Card, FabProjectVersion Version)> _pending = [];
+    private DispatcherQueueTimer? _progressTimer;
 
-    private FabDownloadService FabService => _fabService ??= new FabDownloadService(_fabSession);
-
-    private async void FabLogin_Click(object sender, RoutedEventArgs e) => await RunFabAsync(async token =>
+    void IFabCardHost.Download(FabAssetCard card, FabProjectVersion version)
     {
-        FabDownloadStatus.Text = "正在复用 Epic 网页会话连接下载账号…";
-        var code = await ReadFabLoginCodeAsync(token);
-        _fabSession.SignIn(await _fabOAuth.ExchangeAsync(code, token));
-        _fabAssets = [];
-        FilterFabLibrary();
-        await ReadFabLibraryAsync(token);
-    });
-
-    private void FabLogout_Click(object sender, RoutedEventArgs e)
-    {
-        _fabSession.SignOut();
-        _fabAssets = [];
-        FilterFabLibrary();
-        FabDownloadError.IsOpen = false;
-        FabDownloadStatus.Text = "已断开下载账号，网页登录会话仍可复用。";
-        UpdateFabControls();
-    }
-
-    private async void FabRefresh_Click(object sender, RoutedEventArgs e) => await RunFabAsync(ReadFabLibraryAsync);
-
-    private async Task ReadFabLibraryAsync(CancellationToken token)
-    {
-        FabDownloadStatus.Text = "正在读取 Fab 资产库…";
-        var assets = await FabService.GetLibraryAsync(token);
-        token.ThrowIfCancellationRequested();
-        _fabAssets = assets;
-        FilterFabLibrary();
-        FabDownloadStatus.Text = $"已读取 {_fabAssets.Length} 件资产。选择资产和 UE 版本后下载。";
-    }
-
-    private void FabSearch_Changed(object sender, TextChangedEventArgs e) => FilterFabLibrary();
-
-    private void FilterFabLibrary()
-    {
-        if (FabAssetList is null) return;
-        var search = FabSearchBox.Text.Trim();
-        FabAssetList.ItemsSource = _fabAssets.Where(asset => asset.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
-            || asset.Seller.Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
-    }
-
-    private void FabAsset_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        var asset = FabAssetList.SelectedItem as FabLibraryAsset;
-        FabVersionPicker.ItemsSource = asset?.Versions;
-        FabVersionPicker.SelectedIndex = asset?.Versions.Length > 0 ? 0 : -1;
-        FabSelectionLabel.Text = asset is null ? "选择资产后，再选择 Fab 提供的 UE 版本。"
-            : asset.Versions.Length == 0 ? $"{asset.Title}：Fab 没有返回可下载的 UE 版本。" : asset.Title;
-        UpdateFabControls();
-    }
-
-    private void FabVersion_Changed(object sender, SelectionChangedEventArgs e) => UpdateFabControls();
-
-    private async void FabDownload_Click(object sender, RoutedEventArgs e)
-    {
-        if (FabAssetList.SelectedItem is not FabLibraryAsset asset || FabVersionPicker.SelectedItem is not FabProjectVersion version)
+        if (card.State is FabCardState.Preparing or FabCardState.Downloading or FabCardState.Cancelling)
             return;
-        if (UpdateDownloadFolder() is not { } folder)
+        _pending.RemoveAll(item => item.Card == card);
+        if (!_session.IsSignedIn)
         {
-            FabDownloadError.Message = "请先在设置中选择有效的 Fab 下载目录。";
-            FabDownloadError.IsOpen = true;
+            Defer(card, version, _connecting ? "正在连接 Epic 账号，连接后开始下载。" : "登录后开始下载。");
+            if (!_connecting)
+                BeginLogin();
             return;
         }
-        await RunFabAsync(async token =>
+        if (DownloadFolder() is not { } folder)
         {
-            FabDownloadStatus.Text = $"正在获取 {asset.Title} 的下载信息…";
-            FabDownloadProgressBar.Visibility = Visibility.Visible;
-            FabDownloadProgressBar.IsIndeterminate = true;
-            _fabResult = null;
-            var operation = _fabOperation;
-            var descriptor = await FabService.GetManifestDescriptorAsync(asset, version, token);
-            FabDownloadStatus.Text = "正在下载并校验 Fab 清单与分块…";
-            var downloadTimer = Stopwatch.StartNew();
-            var monitor = new FabDownloadMonitor();
-            var timer = DispatcherQueue.CreateTimer();
-            timer.Interval = TimeSpan.FromMilliseconds(250);
-            timer.Tick += (_, _) =>
-            {
-                if (_fabOperation != operation || operation!.IsCancellationRequested || monitor.TotalBytes == 0) return;
-                FabDownloadProgressBar.IsIndeterminate = false;
-                FabDownloadProgressBar.Value = (double)monitor.WrittenBytes / monitor.TotalBytes * 100;
-                var speed = monitor.ReceivedBytes / Math.Max(downloadTimer.Elapsed.TotalSeconds, 0.001) / 1048576.0;
-                FabDownloadStatus.Text = $"{FabDownloadProgressBar.Value:F1}% · 文件 {monitor.FilesDone}/{monitor.FileCount} · 平均下载 {speed:F1} MiB/s";
-            };
-            timer.Start();
-            try { _fabResult = await new FabAssetDownloader().DownloadAsync(descriptor, folder, asset.Title, version.ArtifactId, monitor, token); }
-            finally { timer.Stop(); }
-            FabDownloadProgressBar.IsIndeterminate = false;
-            FabDownloadProgressBar.Value = 100;
-            FabDownloadStatus.Text = $"下载完成，文件校验通过。\n{_fabResult}";
-        });
+            Defer(card, version, "在上方选择下载目录后开始下载。");
+            UpdateFolderNotice();
+            return;
+        }
+        _ = DownloadAsync(card, version, folder);
     }
 
-    private void FabCancel_Click(object sender, RoutedEventArgs e)
+    private void Defer(FabAssetCard card, FabProjectVersion version, string reason)
     {
-        _fabOperation?.Cancel();
-        FabCancelButton.IsEnabled = false;
-        FabDownloadStatus.Text = "正在取消并清理临时文件…";
+        _pending.Add((card, version));
+        card.Wait(version, reason);
     }
 
-    private async void FabResult_Click(object sender, RoutedEventArgs e)
+    private void ResumePendingDownloads()
     {
-        if (_fabResult is not { } path) return;
+        var pending = _pending.ToList();
+        _pending.Clear();
+        foreach (var (card, version) in pending.Where(item => item.Card.State == FabCardState.Waiting))
+            ((IFabCardHost)this).Download(card, version);
+    }
+
+    private void CancelPendingDownloads()
+    {
+        foreach (var (card, _) in _pending.Where(item => item.Card.State == FabCardState.Waiting))
+            card.Finish(FabCardState.Cancelled, "已取消。");
+        _pending.Clear();
+    }
+
+    void IFabCardHost.Cancel(FabAssetCard card)
+    {
+        if (card.State == FabCardState.Waiting)
+        {
+            _pending.RemoveAll(item => item.Card == card);
+            card.Finish(FabCardState.Cancelled, "已取消。");
+        }
+        else if (_jobs.FirstOrDefault(job => job.Card == card) is { } job && !job.Cancellation.IsCancellationRequested)
+        {
+            job.Cancellation.Cancel();
+            card.BeginCancel();
+        }
+    }
+
+    async void IFabCardHost.OpenResult(FabAssetCard card)
+    {
+        if (card.Result is { } path)
+            await OpenFolderAsync(path);
+    }
+
+    // No confirmation and no folder dialog: the asset goes to its own folder under the download folder at once.
+    private async Task DownloadAsync(FabAssetCard card, FabProjectVersion version, string folder)
+    {
+        var job = new DownloadJob(card);
+        _jobs.Add(job);
+        card.Prepare(version);
+        UpdateActivity();
+        UpdateAccount();
+        if (_progressTimer is null)
+        {
+            _progressTimer = DispatcherQueue.CreateTimer();
+            _progressTimer.Interval = TimeSpan.FromMilliseconds(250);
+            _progressTimer.Tick += (_, _) => ReportProgress();
+        }
+        _progressTimer.Start();
         try
         {
-            var folder = await StorageFolder.GetFolderFromPathAsync(path);
-            if (!await Windows.System.Launcher.LaunchFolderAsync(folder)) throw new IOException();
+            var descriptor = await Service.GetManifestDescriptorAsync(card.Asset, version, job.Cancellation.Token);
+            var result = await new FabAssetDownloader().DownloadAsync(descriptor, folder, card.Asset.Title, version.ArtifactId,
+                job.Monitor, job.Cancellation.Token);
+            card.Finish(FabCardState.Done, $"已下载 {version.ArtifactId} · {FabSize.Format(job.Monitor.TotalBytes)}", result);
         }
-        catch
+        catch (OperationCanceledException) when (job.Cancellation.IsCancellationRequested)
         {
-            FabDownloadError.Message = "无法打开下载结果目录。";
-            FabDownloadError.IsOpen = true;
+            card.Finish(FabCardState.Cancelled, "已取消，临时文件已清理。");
         }
-    }
-
-    private async Task RunFabAsync(Func<CancellationToken, Task> action)
-    {
-        if (_fabOperation is not null) return;
-        using var operation = new CancellationTokenSource();
-        _fabOperation = operation;
-        FabDownloadError.IsOpen = false;
-        UpdateFabControls();
-        try { await action(operation.Token); }
-        catch (OperationCanceledException)
+        catch (FabFailure ex) when (ex.Expired)
         {
-            FabDownloadStatus.Text = "已取消，临时下载已清理。";
+            _session.SignOut();
+            card.Finish(FabCardState.Failed, "Epic 登录已过期，请重新登录后再下载。");
         }
         catch (Exception ex)
         {
-            if (ex is FabFailure { Expired: true })
-            {
-                _fabSession.SignOut();
-                _fabAssets = [];
-                FilterFabLibrary();
-            }
-            FabDownloadError.Message = ex is FabFailure ? ex.Message : ex is IOException or UnauthorizedAccessException
-                ? "无法保存 Fab 文件，请检查下载目录权限和剩余空间。" : "Fab 操作未完成，请检查网络后重试。";
-            FabDownloadError.IsOpen = true;
-            FabDownloadStatus.Text = "操作未完成。";
+            AppLogService.Error($"下载 Fab 资产失败：{card.Asset.Title}", ex, "Fab");
+            card.Finish(FabCardState.Failed, Describe(ex));
         }
         finally
         {
-            _fabOperation = null;
-            FabDownloadProgressBar.IsIndeterminate = false;
-            UpdateFabControls();
+            _jobs.Remove(job);
+            job.Cancellation.Dispose();
+            if (_jobs.Count == 0)
+                _progressTimer.Stop();
+            UpdateActivity();
+            UpdateAccount();
         }
     }
 
-    private void UpdateFabControls()
+    // "文件 138/433 · 4.1 MB/s · 133.4 MB": speed over the last few seconds, size as verified bytes on disk.
+    private void ReportProgress()
     {
-        if (FabLoginButton is null || FabVersionPicker is null || FabDownloadButton is null) return;
-        var idle = _fabOperation is null;
-        var signedIn = _fabSession.IsSignedIn;
-        FabLoginButton.IsEnabled = idle;
-        FabLogoutButton.IsEnabled = idle && signedIn;
-        FabRefreshButton.IsEnabled = idle && signedIn;
-        FabCancelButton.IsEnabled = !idle && !_fabOperation!.IsCancellationRequested;
-        FabAssetList.IsEnabled = idle;
-        FabSearchBox.IsEnabled = idle;
-        FabVersionPicker.IsEnabled = idle && FabAssetList.SelectedItem is FabLibraryAsset { Versions.Length: > 0 };
-        FabDownloadButton.IsEnabled = idle && signedIn && FabVersionPicker.SelectedItem is FabProjectVersion;
-        FabResultButton.IsEnabled = idle && Directory.Exists(_fabResult);
-        FabAccountLabel.Text = signedIn ? $"当前下载账号：{_fabSession.DisplayName} · {_fabAssets.Length} 件资产"
-            : "尚未连接下载账号。可复用“Fab 网页”中的 Epic 登录。";
+        var now = Stopwatch.GetTimestamp();
+        foreach (var job in _jobs)
+        {
+            var monitor = job.Monitor;
+            if (monitor.TotalBytes == 0 || job.Card.State is not (FabCardState.Preparing or FabCardState.Downloading))
+                continue;
+            var received = monitor.ReceivedBytes;
+            job.Samples.Enqueue((now, received));
+            while (job.Samples.Count > 1 && Stopwatch.GetElapsedTime(job.Samples.Peek().Time, now) > TimeSpan.FromSeconds(3))
+                job.Samples.Dequeue();
+            var (since, bytes) = job.Samples.Peek();
+            var seconds = Stopwatch.GetElapsedTime(since, now).TotalSeconds;
+            var speed = seconds > 0.2 ? (received - bytes) / seconds : 0;
+            job.Card.Report(100.0 * monitor.WrittenBytes / monitor.TotalBytes,
+                $"文件 {monitor.FilesDone}/{monitor.FileCount} · {FabSize.Format(speed)}/s · {FabSize.Format(monitor.WrittenBytes)}");
+        }
     }
 
-    private async Task<string> ReadFabLoginCodeAsync(CancellationToken token)
+    private sealed class DownloadJob(FabAssetCard card)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromMinutes(5));
-        var webView = new WebView2 { MinWidth = 280, Width = Math.Max(280, Math.Min(760, XamlRoot.Size.Width - 96)),
-            Height = Math.Max(240, Math.Min(500, XamlRoot.Size.Height - 180)) };
-        var dialog = new ContentDialog { XamlRoot = XamlRoot, Title = "登录 Epic", Content = webView, CloseButtonText = "取消" };
-        dialog.Resources["ContentDialogMaxWidth"] = 900d;
-        var code = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        webView.Loaded += (_, _) => ready.TrySetResult();
-        dialog.Closed += (_, _) => timeout.Cancel();
-        var closed = dialog.ShowAsync().AsTask();
-        using var registration = timeout.Token.Register(() => DispatcherQueue.TryEnqueue(() => dialog.Hide()));
-        CoreWebView2? web = null;
-        ulong navigation = 0;
-        void Starting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args) => navigation = args.NavigationId;
-        async void Completed(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
-        {
-            if (!args.IsSuccess || args.NavigationId != navigation || !IsRedirect(sender.Source)) return;
-            try
-            {
-                var text = JsonSerializer.Deserialize<string>(await sender.ExecuteScriptAsync(
-                    "(() => { const text = document.body?.textContent || ''; return text.length <= 16384 ? text : ''; })()"));
-                if (args.NavigationId != navigation || !IsRedirect(sender.Source) || string.IsNullOrEmpty(text)) return;
-                using var response = JsonDocument.Parse(text);
-                code.TrySetResult(FabOAuthClient.ParseAuthorizationCode(response.RootElement));
-            }
-            catch (JsonException) { }
-            catch (FabFailure ex) { code.TrySetException(ex); }
-            catch (Exception) { code.TrySetException(new FabFailure("无法读取 Epic 登录响应，请重试。")); }
-        }
-        try
-        {
-            await ready.Task.WaitAsync(timeout.Token);
-            await FabWebView.EnsureCoreWebView2Async().AsTask(timeout.Token).WaitAsync(TimeSpan.FromSeconds(30), timeout.Token);
-            var shared = FabWebView.CoreWebView2;
-            var options = shared.Environment.CreateCoreWebView2ControllerOptions();
-            options.ProfileName = shared.Profile.ProfileName;
-            options.IsInPrivateModeEnabled = shared.Profile.IsInPrivateModeEnabled;
-            await webView.EnsureCoreWebView2Async(shared.Environment, options).AsTask(timeout.Token).WaitAsync(TimeSpan.FromSeconds(30), timeout.Token);
-            web = webView.CoreWebView2;
-            web.NavigationStarting += Starting;
-            web.NavigationCompleted += Completed;
-            web.Navigate(FabOAuthClient.CreateLoginRequest().LoginUri.AbsoluteUri);
-            var done = await Task.WhenAny(code.Task, closed);
-            if (done != code.Task) throw new OperationCanceledException();
-            timeout.Token.ThrowIfCancellationRequested();
-            return await code.Task;
-        }
-        finally
-        {
-            if (web is not null)
-            {
-                web.NavigationStarting -= Starting;
-                web.NavigationCompleted -= Completed;
-            }
-            dialog.Hide();
-            await closed;
-            webView.Close();
-        }
-
-        static bool IsRedirect(string source) => Uri.TryCreate(source, UriKind.Absolute, out var uri)
-            && FabOAuthClient.IsRedirectDocument(uri);
+        internal FabAssetCard Card { get; } = card;
+        internal CancellationTokenSource Cancellation { get; } = new();
+        internal FabDownloadMonitor Monitor { get; } = new();
+        internal Queue<(long Time, long Bytes)> Samples { get; } = new();
     }
 }

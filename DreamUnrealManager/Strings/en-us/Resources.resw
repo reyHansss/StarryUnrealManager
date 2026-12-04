@@ -121,12 +121,6 @@
   <data name="Settings_FabChooseFolder.Content" xml:space="preserve">
     <value>Choose folder</value>
   </data>
-  <data name="Fab_DownloadFolder.Text" xml:space="preserve">
-    <value>Download folder</value>
-  </data>
-  <data name="Fab_OpenFolder.Content" xml:space="preserve">
-    <value>Open folder</value>
-  </data>
   <data name="Fab_FolderNotSet" xml:space="preserve">
     <value>Choose a Fab download folder in Settings.</value>
   </data>

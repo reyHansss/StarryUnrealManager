@@ -36,13 +36,28 @@ internal sealed class FabDownloadService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var uri = BuildLibraryUri(cursor);
-            var response = await SendAuthorizedAsync(HttpMethod.Get, uri, null, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Unauthorized && !refreshed)
+            HttpResponseMessage response;
+            for (var attempt = 0; ; attempt++)
             {
-                response.Dispose();
-                await RefreshOnceAsync(cancellationToken).ConfigureAwait(false);
-                refreshed = true;
                 response = await SendAuthorizedAsync(HttpMethod.Get, uri, null, cancellationToken).ConfigureAwait(false);
+                if (response.StatusCode == HttpStatusCode.Unauthorized && !refreshed)
+                {
+                    response.Dispose();
+                    await RefreshOnceAsync(cancellationToken).ConfigureAwait(false);
+                    refreshed = true;
+                    continue;
+                }
+                // Like the extension, a busy or rate-limited page is retried a few times before the refresh fails.
+                if ((response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500) && attempt < 3)
+                {
+                    var wait = response.Headers.RetryAfter is { } retry
+                        ? retry.Delta ?? (retry.Date - DateTimeOffset.UtcNow) ?? TimeSpan.Zero : TimeSpan.Zero;
+                    response.Dispose();
+                    await Task.Delay(wait > TimeSpan.Zero ? TimeSpan.FromSeconds(Math.Min(wait.TotalSeconds, 30))
+                        : TimeSpan.FromMilliseconds(500 << attempt), cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+                break;
             }
             using (response)
             {
@@ -215,8 +230,7 @@ internal sealed class FabDownloadService
             if (!SafeId(id) || !SafeId(ns))
                 throw new FabFailure("Fab 资产库包含无效的资产标识。");
             var title = FirstString(element, "title", "name");
-            var seller = element.TryGetProperty("seller", out var sellerElement) && sellerElement.ValueKind == JsonValueKind.Object
-                ? FirstString(sellerElement, "name", "displayName") : FirstString(element, "seller", "publisher");
+            var seller = Person(element, "seller") is { Length: > 0 } sellerName ? sellerName : Person(element, "publisher");
             var versions = new List<FabProjectVersion>();
             if (element.TryGetProperty("projectVersions", out var versionArray)
                 || element.TryGetProperty("project_versions", out versionArray)
@@ -237,9 +251,38 @@ internal sealed class FabDownloadService
                 }
             }
             items.Add(new FabLibraryAsset(id, ns, Clip(title, 512) is { Length: > 0 } name ? name : "未命名资产",
-                Clip(seller, 512), versions.ToArray()));
+                Clip(seller, 512), Clip(FirstString(element, "listingType", "listing_type", "type"), 128).Trim(),
+                Clip(FirstString(element, "distributionMethod", "distribution_method"), 128).Trim(), Thumbnail(element), versions.ToArray()));
         }
         return new FabLibraryPage(items.ToArray(), next);
+    }
+
+    private static string Person(JsonElement element, string name) =>
+        !element.TryGetProperty(name, out var value) ? ""
+        : value.ValueKind == JsonValueKind.Object ? FirstString(value, "name", "displayName", "sellerName")
+        : value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+
+    // The smallest listed image that still fills a card thumbnail keeps a large library light to load.
+    private static string Thumbnail(JsonElement element)
+    {
+        var images = new List<(string Url, int Width)>();
+        void Add(JsonElement image)
+        {
+            var url = image.ValueKind == JsonValueKind.String ? image.GetString()
+                : image.ValueKind == JsonValueKind.Object ? FirstString(image, "url", "src") : null;
+            var width = image.ValueKind == JsonValueKind.Object && image.TryGetProperty("width", out var size) && size.TryGetInt32(out var pixels) ? pixels : 0;
+            if (url is { Length: <= 4096 } && Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+                && uri.UserInfo.Length == 0)
+                images.Add((uri.AbsoluteUri, width));
+        }
+        if (element.TryGetProperty("images", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var image in list.EnumerateArray().Take(32))
+                Add(image);
+        foreach (var name in new[] { "thumbnail", "thumbnailUrl", "thumbnail_url" })
+            if (element.TryGetProperty(name, out var image))
+                Add(image);
+        return images.Where(image => image.Width >= 300).OrderBy(image => image.Width).Select(image => image.Url).FirstOrDefault()
+            ?? images.Select(image => image.Url).FirstOrDefault() ?? "";
     }
 
     private static string[] StringList(JsonElement element, string camel, string snake)

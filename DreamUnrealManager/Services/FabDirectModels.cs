@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace DreamUnrealManager.Services;
@@ -32,16 +33,12 @@ internal sealed record FabLoginRequest(Uri LoginUri);
 
 internal sealed record FabProjectVersion(string ArtifactId, string[] EngineVersions, string[] TargetPlatforms)
 {
-    public string Display
-    {
-        get
-        {
-            var engines = EngineVersions.Length == 0
-                ? "无 UE 版本"
-                : string.Join(", ", EngineVersions.Select(version => version.StartsWith("UE_", StringComparison.OrdinalIgnoreCase) ? version : $"UE {version}"));
-            return TargetPlatforms.Length == 0 ? engines : $"{engines} · {string.Join(", ", TargetPlatforms)}";
-        }
-    }
+    // The card's version picker reads "artifact — UE versions [platforms]".
+    [JsonIgnore]
+    public string Display => $"{ArtifactId} — {Engines} [{(TargetPlatforms.Length == 0 ? "全部平台" : string.Join(", ", TargetPlatforms))}]";
+
+    [JsonIgnore]
+    public string Engines => EngineVersions.Length == 0 ? "未标注 UE 版本" : FabEngine.Join(EngineVersions);
 }
 
 internal sealed record FabLibraryAsset(
@@ -49,10 +46,24 @@ internal sealed record FabLibraryAsset(
     string Namespace,
     string Title,
     string Seller,
-    FabProjectVersion[] Versions)
+    string ListingType,
+    string DistributionMethod,
+    string Thumbnail,
+    FabProjectVersion[] Versions);
+
+// Fab lists engines as "UE_5.7"; cards show them newest first as "UE 5.7, 5.6".
+internal static class FabEngine
 {
-    public string Subtitle => string.IsNullOrWhiteSpace(Seller) ? Namespace : $"{Seller} · {Namespace}";
-    public string VersionSummary => Versions.Length == 0 ? "无 UE 版本" : $"{Versions.Length} 个 UE 版本";
+    internal static string Short(string version) =>
+        version.StartsWith("UE_", StringComparison.OrdinalIgnoreCase) ? version[3..] : version;
+
+    internal static double Order(string version)
+    {
+        var parts = Short(version).Split('.');
+        return parts.Length >= 2 && int.TryParse(parts[0], out var major) && int.TryParse(parts[1], out var minor) ? major * 1000 + minor : -1;
+    }
+
+    internal static string Join(IEnumerable<string> versions) => "UE " + string.Join(", ", versions.Select(Short));
 }
 
 internal sealed class FabAuthSession

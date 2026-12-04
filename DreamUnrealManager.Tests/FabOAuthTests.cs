@@ -59,14 +59,14 @@ public sealed class FabOAuthTests
     }
 
     [Fact]
-    public void NullAuthorizationCodeExplainsHowToReuseWebLogin()
+    public void NullAuthorizationCodeMeansTheWebSessionIsSignedOut()
     {
         using var json = JsonDocument.Parse("""{"authorizationCode":null,"exchangeCode":null,"sid":null}""");
-        var error = Assert.Throws<FabFailure>(() => FabOAuthClient.ParseAuthorizationCode(json.RootElement));
-        Assert.Contains("Fab 网页", error.Message);
-        Assert.Contains("授权码", error.Message);
+        Assert.Null(FabOAuthClient.ParseAuthorizationCode(json.RootElement));
         using var success = JsonDocument.Parse("""{"authorizationCode":"synthetic-code"}""");
         Assert.Equal("synthetic-code", FabOAuthClient.ParseAuthorizationCode(success.RootElement));
+        using var malformed = JsonDocument.Parse("""{"authorizationCode":"short"}""");
+        Assert.Throws<FabFailure>(() => FabOAuthClient.ParseAuthorizationCode(malformed.RootElement));
     }
 
     [Theory]

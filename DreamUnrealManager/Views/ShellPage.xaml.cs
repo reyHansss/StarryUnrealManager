@@ -50,6 +50,9 @@ public sealed partial class ShellPage : Page
         // 构建在后台跑的时候，侧栏的「构建」上挂一个小圆点
         PluginsBuildPage.BuildRunningChanged += running =>
             PluginsBuildNavItem.InfoBadge = running ? new InfoBadge() : null;
+        // Fab 下载在后台跑的时候同样挂一个小圆点
+        FabPage.ActivityChanged += running =>
+            FabNavItem.InfoBadge = running ? new InfoBadge() : null;
 
         // TODO: Set the title bar icon by updating /Assets/WindowIcon.ico.
         // A custom title bar is required for full window theme and Mica support.

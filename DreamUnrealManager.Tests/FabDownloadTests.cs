@@ -350,11 +350,12 @@ public sealed class FabDownloadTests
             Assert.Equal("test-access", request.Headers.Authorization!.Parameter);
             requests.Add((request.Method.Method, request.RequestUri!.PathAndQuery, request.Content?.ReadAsStringAsync().GetAwaiter().GetResult()));
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(request.Method == HttpMethod.Get
-                ? """{"results":[{"assetId":"item","assetNamespace":"ns","title":"test","projectVersions":[{"artifactId":"artifact","engineVersions":["5.5"]}]}],"cursors":{"next":""}}"""
+                ? """{"results":[{"assetId":"item","assetNamespace":"ns","title":"test","seller":{"name":"Studio"},"listingType":"工具与插件","distributionMethod":"CODE_PLUGIN","images":[{"url":"https://media.fab.com/a.jpg","width":144},{"url":"https://media.fab.com/b.jpg","width":320},{"url":"https://media.fab.com/c.jpg","width":1280}],"projectVersions":[{"artifactId":"artifact","engineVersions":["5.5"]}]}],"cursors":{"next":""}}"""
                 : """{"downloadInfo":[{"distributionPoints":[{"manifestUrl":"https://egdownload.fastly-edge.com/test.manifest"}],"distributionPointBaseUrls":["https://egdownload.fastly-edge.com/build"]}]}""", Encoding.UTF8, "application/json") };
         }));
         var service = new FabDownloadService(session, client);
         var asset = Assert.Single(await service.GetLibraryAsync(default));
+        Assert.Equal(("Studio", "工具与插件", "CODE_PLUGIN", "https://media.fab.com/b.jpg"), (asset.Seller, asset.ListingType, asset.DistributionMethod, asset.Thumbnail));
         await service.GetManifestDescriptorAsync(asset, Assert.Single(asset.Versions), default);
         Assert.Equal("/e/accounts/account/ue/library?count=100", requests[0].Path);
         Assert.Equal("POST", requests[1].Method);

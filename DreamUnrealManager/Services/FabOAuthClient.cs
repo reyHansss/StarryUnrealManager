@@ -37,12 +37,15 @@ internal sealed class FabOAuthClient
         uri is { Scheme: "https", Host: "www.epicgames.com", IsDefaultPort: true }
         && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 && uri.AbsolutePath == RedirectPath;
 
-    internal static string ParseAuthorizationCode(JsonElement root)
+    // A signed-out Epic web session answers with "authorizationCode": null. That only means the login has to be shown.
+    internal static string? ParseAuthorizationCode(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("authorizationCode", out var value)
-            || value.ValueKind != JsonValueKind.String || value.GetString() is not { Length: >= 10 and <= 512 } code
+            || value.ValueKind == JsonValueKind.Null)
+            return null;
+        if (value.ValueKind != JsonValueKind.String || value.GetString() is not { Length: >= 10 and <= 512 } code
             || code.Any(character => char.IsControl(character) || char.IsWhiteSpace(character)))
-            throw new FabFailure("Epic 网页会话没有返回有效授权码。请在“Fab 网页”完成 Epic 登录后重新连接下载账号。");
+            throw new FabFailure("Epic 返回了无效的授权码，请重新登录。");
         return code;
     }
 
