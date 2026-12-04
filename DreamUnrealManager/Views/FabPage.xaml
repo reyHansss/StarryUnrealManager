@@ -53,6 +53,24 @@
     </helpers:PageHeader.Actions>
 
     <Grid RowDefinitions="Auto,Auto,*" SizeChanged="Page_SizeChanged">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState>
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowHeight="550" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState>
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowHeight="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="EmptyState.Margin" Value="24,16" />
+                        <Setter Target="EmptyState.Padding" Value="40,16" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <!-- 工具条是一张卡片，和下面的资产卡片同底色、同圆角，左右和卡片网格对齐：搜索、类型、引擎版本、计数，
              右端是一键入库、账号和刷新；窗口窄时筛选换到第二行，仍在这张卡片里 -->
         <Border x:Name="LibraryToolbar" Style="{StaticResource CardStyle}" Margin="24,24,24,0" Padding="12"
