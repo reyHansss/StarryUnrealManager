@@ -31,25 +31,31 @@
 
     <!-- 资产库和网页两个视图在外壳顶栏切换；页面窄时只留图标，顶栏标题不被挤掉 -->
     <helpers:PageHeader.Actions>
-        <controls:Segmented x:Name="SectionSwitch" SelectedIndex="0" SelectionChanged="SectionSwitch_SelectionChanged"
-                            AutomationProperties.Name="Fab 视图">
-            <controls:SegmentedItem x:Name="LibraryTab" Content="资产库" ToolTipService.ToolTip="资产库" AutomationProperties.Name="资产库">
-                <controls:SegmentedItem.Icon>
-                    <FontIcon Glyph="&#xE8F1;" />
-                </controls:SegmentedItem.Icon>
-            </controls:SegmentedItem>
-            <controls:SegmentedItem x:Name="WebTab" Content="网页" ToolTipService.ToolTip="Fab 网页" AutomationProperties.Name="网页">
-                <controls:SegmentedItem.Icon>
-                    <FontIcon Glyph="&#xE774;" />
-                </controls:SegmentedItem.Icon>
-            </controls:SegmentedItem>
-        </controls:Segmented>
+        <Grid x:Name="SectionActions">
+            <controls:Segmented x:Name="SectionSwitch" SelectedIndex="0" SelectionChanged="SectionSwitch_SelectionChanged"
+                                AutomationProperties.Name="Fab 视图">
+                <controls:SegmentedItem x:Name="LibraryTab" Content="资产库" ToolTipService.ToolTip="资产库" AutomationProperties.Name="资产库"
+                                        SizeChanged="LibraryTab_SizeChanged">
+                    <controls:SegmentedItem.Icon>
+                        <FontIcon Glyph="&#xE8F1;" />
+                    </controls:SegmentedItem.Icon>
+                </controls:SegmentedItem>
+                <controls:SegmentedItem x:Name="WebTab" Content="网页" ToolTipService.ToolTip="Fab 网页" AutomationProperties.Name="网页">
+                    <controls:SegmentedItem.Icon>
+                        <FontIcon Glyph="&#xE774;" />
+                    </controls:SegmentedItem.Icon>
+                </controls:SegmentedItem>
+            </controls:Segmented>
+            <!-- 在网页视图时一键入库还在跑：「资产库」右上角挂一个和侧栏一样的圆点，位置由代码对齐到这一项 -->
+            <InfoBadge x:Name="ClaimBadge" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"
+                       Visibility="Collapsed" />
+        </Grid>
     </helpers:PageHeader.Actions>
 
     <Grid RowDefinitions="Auto,Auto,*" SizeChanged="Page_SizeChanged">
-        <!-- 工具条：搜索、类型、引擎版本、计数，右端是账号和刷新；窗口窄时筛选换到第二行 -->
-        <Border x:Name="LibraryToolbar" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="24,12"
+        <!-- 工具条是一张卡片，和下面的资产卡片同底色、同圆角，左右和卡片网格对齐：搜索、类型、引擎版本、计数，
+             右端是一键入库、账号和刷新；窗口窄时筛选换到第二行，仍在这张卡片里 -->
+        <Border x:Name="LibraryToolbar" Style="{StaticResource CardStyle}" Margin="24,24,24,0" Padding="12"
                 SizeChanged="LibraryToolbar_SizeChanged">
             <Grid x:Name="ToolbarGrid" ColumnSpacing="8" RowSpacing="8">
                 <Grid.ColumnDefinitions>
@@ -130,8 +136,8 @@
             </Grid>
         </Border>
 
-        <!-- 页内提示：缺下载目录、读取失败、网页登录 -->
-        <StackPanel x:Name="Notices" Grid.Row="1" Margin="24,12,24,0" Spacing="8">
+        <!-- 资产库的提示：一键入库进度、缺下载目录、读取失败。只在资产库视图显示，没有内容时整块收起 -->
+        <StackPanel x:Name="Notices" Grid.Row="1" Margin="24,12,24,0" Spacing="8" Visibility="Collapsed">
             <!-- 一键入库的进度和结果，入库在后台跑，切页不中断 -->
             <Border x:Name="ClaimPanel" Style="{StaticResource CardStyle}" Padding="16,12" Visibility="Collapsed">
                 <StackPanel Spacing="8">
@@ -164,19 +170,24 @@
                     <Button Content="选择下载目录" Click="ChooseFolder_Click" />
                 </InfoBar.ActionButton>
             </InfoBar>
-            <InfoBar x:Name="PageError" Severity="Error" IsOpen="False" />
+            <InfoBar x:Name="PageError" Severity="Error" IsOpen="False" Closed="Notice_Closed" />
+        </StackPanel>
+        <!-- 网页视图的提示：登录引导和网页出错，不占资产库的位置 -->
+        <StackPanel x:Name="WebNotices" Grid.Row="1" Margin="24,12,24,12" Spacing="8" Visibility="Collapsed">
             <InfoBar x:Name="LoginNotice" Severity="Informational" IsClosable="False" IsOpen="False"
                      Title="登录 Epic 账号" Message="在下方 Epic 官方页面登录，完成后自动回到资产库。">
                 <InfoBar.ActionButton>
                     <Button Content="取消" Click="CancelLogin_Click" />
                 </InfoBar.ActionButton>
             </InfoBar>
+            <InfoBar x:Name="WebError" Severity="Error" IsOpen="False" Closed="Notice_Closed" />
         </StackPanel>
 
         <Grid Grid.Row="2">
-            <ScrollViewer x:Name="LibraryScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+            <!-- 卡片和工具条之间的 12 留在滚动区外面，卡片滚上去时不会贴到工具条下沿 -->
+            <ScrollViewer x:Name="LibraryScroller" Margin="0,12,0,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                           SizeChanged="LibraryScroller_SizeChanged">
-                <ItemsRepeater x:Name="CardRows" Margin="24,12,24,24" ItemTemplate="{StaticResource CardRowTemplate}"
+                <ItemsRepeater x:Name="CardRows" Margin="24,0,24,24" ItemTemplate="{StaticResource CardRowTemplate}"
                                AutomationProperties.Name="Fab 资产库">
                     <ItemsRepeater.Layout>
                         <StackLayout Spacing="12" />

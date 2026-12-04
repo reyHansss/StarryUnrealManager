@@ -175,7 +175,10 @@ internal sealed class FabAssetDownloader(HttpClient? client = null, int concurre
                     var bytes = await FetchAsync(candidate.ManifestUrl, FabBuildPatch.MaxManifestBytes, token).ConfigureAwait(false);
                     return await Task.Run(() => FabBuildPatch.Parse(bytes, token), token).ConfigureAwait(false);
                 }
-                catch (FabFailure) { }
+                catch (FabFailure ex)
+                {
+                    FabHttp.LogFailure("GET", candidate.ManifestUrl, ex.Message);
+                }
             }
         }
         throw new FabFailure("无法从 Fab CDN 读取有效下载清单，请重试。");
@@ -190,9 +193,10 @@ internal sealed class FabAssetDownloader(HttpClient? client = null, int concurre
         {
             var index = cdn.Pick(previous);
             var started = Stopwatch.GetTimestamp();
+            var uri = ChunkUri(cdn.Candidates[index], chunk, version);
             try
             {
-                await FetchChunkBytesAsync(ChunkUri(cdn.Candidates[index], chunk, version), raw, size, monitor, token).ConfigureAwait(false);
+                await FetchChunkBytesAsync(uri, raw, size, monitor, token).ConfigureAwait(false);
                 FabBuildPatch.DecodeChunk(raw, size, chunk, payload, token);
                 cdn.Succeeded(index, size, Stopwatch.GetElapsedTime(started));
                 return;
@@ -200,7 +204,10 @@ internal sealed class FabAssetDownloader(HttpClient? client = null, int concurre
             catch (FabFailure ex) when (!token.IsCancellationRequested)
             {
                 if (attempt == MaxAttempts)
+                {
+                    FabHttp.LogFailure("GET", uri, $"{ex.Message}（第 {attempt} 次）");
                     throw new FabFailure($"{ex.Message.TrimEnd('。')}，已在可用 CDN 上重试 {MaxAttempts} 次。请稍后重新下载。");
+                }
                 cdn.Failed(index);
                 previous = index;
                 // One bad chunk backs off and moves to another CDN instead of failing the whole asset.
@@ -246,9 +253,9 @@ internal sealed class FabAssetDownloader(HttpClient? client = null, int concurre
         {
             throw new FabFailure("Fab CDN 下载超时。");
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            throw new FabFailure("无法连接 Fab CDN，请检查网络。");
+            throw new FabFailure($"无法连接 Fab CDN：{FabHttp.Reason(ex)}。");
         }
         catch (IOException)
         {
@@ -288,9 +295,9 @@ internal sealed class FabAssetDownloader(HttpClient? client = null, int concurre
         {
             throw new FabFailure("Fab CDN 下载超时。");
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            throw new FabFailure("无法连接 Fab CDN，请检查网络。");
+            throw new FabFailure($"无法连接 Fab CDN：{FabHttp.Reason(ex)}。");
         }
         catch (IOException)
         {

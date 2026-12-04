@@ -68,8 +68,20 @@ internal static class FabWebSession
         var reply = await web.CallDevToolsProtocolMethodAsync("Runtime.evaluate",
             JsonSerializer.Serialize(new { expression, awaitPromise = true, returnByValue = true }));
         using var json = JsonDocument.Parse(reply);
-        if (json.RootElement.TryGetProperty("exceptionDetails", out _))
-            throw new FabFailure("Fab 网页里的请求没有完成，请检查网络后重试。");
+        if (json.RootElement.TryGetProperty("exceptionDetails", out var details))
+        {
+            // fetch() failing inside the page reads like "TypeError: Failed to fetch": the page lost its connection.
+            var text = details.TryGetProperty("exception", out var exception) && exception.TryGetProperty("description", out var description)
+                && description.ValueKind == JsonValueKind.String ? description.GetString()!
+                : details.TryGetProperty("text", out var summary) && summary.ValueKind == JsonValueKind.String ? summary.GetString()! : "";
+            text = text.Split('\n')[0].Trim();
+            if (text.Length > 160)
+                text = text[..160];
+            AppLogService.Warn($"Fab 网页脚本出错：{text}（{web.Source}）", "Fab");
+            throw new FabFailure(text.Contains("Failed to fetch", StringComparison.Ordinal)
+                ? "Fab 网页里的请求没有连上 fab.com（Failed to fetch）。"
+                : $"Fab 网页里的脚本出错：{text}");
+        }
         return json.RootElement.TryGetProperty("result", out var result) && result.TryGetProperty("value", out var value)
             ? value.Clone() : default;
     }

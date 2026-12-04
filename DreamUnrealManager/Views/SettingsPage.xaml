@@ -273,6 +273,20 @@
                         <Button x:Name="FabDownloadFolderButton" x:Uid="Settings_FabChooseFolder"
                                 Click="FabDownloadFolder_Click" />
                     </controls:SettingsCard>
+
+                    <controls:SettingsCard Header="全部免费完整扫描"
+                                           Description="点一键入库 → 全部免费时使用；只扫新上架时连续 3 页没有新入库就停，完整扫描会扫到最后一页。">
+                        <controls:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE721;" />
+                        </controls:SettingsCard.HeaderIcon>
+                        <ComboBox x:Name="FabScanModeComboBox"
+                                  MinWidth="240"
+                                  AutomationProperties.Name="全部免费完整扫描"
+                                  SelectionChanged="FabScanMode_SelectionChanged">
+                            <ComboBoxItem Content="只扫新上架（默认）" Tag="NewOnly" />
+                            <ComboBoxItem Content="完整扫描" Tag="Full" />
+                        </ComboBox>
+                    </controls:SettingsCard>
                 </StackPanel>
 
                 <!-- ===================== 数据与诊断 ===================== -->

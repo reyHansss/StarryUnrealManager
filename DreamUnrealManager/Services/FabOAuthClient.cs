@@ -95,18 +95,46 @@ internal sealed class FabOAuthClient
             var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.OK)
                 return response;
-            response.Dispose();
-            throw new FabFailure(response.StatusCode == HttpStatusCode.Unauthorized
-                ? "Epic 登录已过期，请重新登录。"
-                : "Epic 登录服务拒绝了令牌请求，请检查网络后重试。", response.StatusCode == HttpStatusCode.Unauthorized);
+            using (response)
+            {
+                // Epic names the reason in errorCode, such as an expired or already used code; the body holds no token.
+                var errorCode = await ReadErrorCodeAsync(response, timeout.Token).ConfigureAwait(false);
+                var status = $"HTTP {(int)response.StatusCode}{(errorCode.Length > 0 ? "，" + errorCode : "")}";
+                FabHttp.LogFailure("POST", new Uri(TokenEndpoint), status);
+                throw new FabFailure(response.StatusCode == HttpStatusCode.Unauthorized
+                    ? $"Epic 登录已过期（{status}），请重新登录。"
+                    : $"Epic 登录服务拒绝了令牌请求（{status}）。", response.StatusCode == HttpStatusCode.Unauthorized);
+            }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new FabFailure("Epic 登录服务请求超时。");
+            FabHttp.LogFailure("POST", new Uri(TokenEndpoint), "30 秒没有响应");
+            throw new FabFailure("Epic 登录服务 30 秒内没有响应。");
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            throw new FabFailure("无法连接 Epic 登录服务，请检查网络。");
+            FabHttp.LogFailure("POST", new Uri(TokenEndpoint), $"{FabHttp.Reason(ex)}（{ex.Message}）");
+            throw new FabFailure($"无法连接 Epic 登录服务：{FabHttp.Reason(ex)}。");
+        }
+    }
+
+    private static async Task<string> ReadErrorCodeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (response.Content.Headers.ContentLength is > 64 * 1024)
+                return "";
+            var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            if (text.Length > 64 * 1024)
+                return "";
+            using var json = JsonDocument.Parse(text);
+            return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("errorCode", out var code)
+                && code.ValueKind == JsonValueKind.String && code.GetString() is { Length: <= 200 } value
+                && value.All(character => character is >= '!' and <= '~') ? value : "";
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or HttpRequestException or OperationCanceledException)
+        {
+            return "";
         }
     }
 
@@ -167,7 +195,8 @@ internal sealed class FabOAuthClient
             && DateTimeOffset.TryParse(expiresText.GetString(), System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.AssumeUniversal, out var parsedExpires))
             expiresAt = parsedExpires;
-        else if (root.TryGetProperty("expires_in", out var expiresIn) && expiresIn.TryGetInt32(out var seconds) && seconds is > 0 and <= 2592000)
+        else if (root.TryGetProperty("expires_in", out var expiresIn) && expiresIn.ValueKind == JsonValueKind.Number
+                 && expiresIn.TryGetInt32(out var seconds) && seconds is > 0 and <= 2592000)
             expiresAt = DateTimeOffset.UtcNow.AddSeconds(seconds);
         else
             throw new FabFailure("Epic 登录服务没有返回令牌有效期。");

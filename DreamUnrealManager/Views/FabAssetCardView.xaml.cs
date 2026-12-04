@@ -13,7 +13,7 @@ using Windows.UI.ViewManagement;
 namespace DreamUnrealManager.Views;
 
 // One library card: thumbnail, title, coloured categories, engine versions and author; clicking it opens the version
-// picker, and picking a version starts the download right away.
+// picker, and the download starts with the button next to it.
 public sealed partial class FabAssetCardView : UserControl
 {
     // Text colour per theme; the badge fill is the same colour at low opacity, so it sits on any card opacity.
@@ -71,11 +71,13 @@ public sealed partial class FabAssetCardView : UserControl
         ProgressBar.Value = card.Progress;
         DetailText.Text = card.Detail;
         CancelButton.IsEnabled = card.State != FabCardState.Cancelling;
-        VersionPicker.IsEnabled = !card.IsBusy && card.Asset.Versions.Length > 0;
-        // While a download runs the picker shows its version; afterwards it is cleared so any version can be picked again.
+        // While a download runs the picker row gives way to its progress; the label names the version being fetched.
+        PickerLabel.Text = card.IsBusy && card.Version is { } running ? running.Display : "选择要下载的版本";
+        VersionPicker.IsEnabled = card.Asset.Versions.Length > 0;
         _syncing = true;
-        VersionPicker.SelectedItem = card.IsBusy ? card.Version : null;
+        VersionPicker.SelectedItem = card.Picked ?? card.DefaultVersion(card.Host.PreferredEngine);
         _syncing = false;
+        DownloadButton.IsEnabled = VersionPicker.SelectedItem is FabProjectVersion;
     }
 
     private void RenderAsset(FabLibraryAsset asset)
@@ -185,6 +187,13 @@ public sealed partial class FabAssetCardView : UserControl
     private void VersionPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_syncing && _card is { } card && VersionPicker.SelectedItem is FabProjectVersion version)
+            card.Picked = version;
+        DownloadButton.IsEnabled = VersionPicker.SelectedItem is FabProjectVersion;
+    }
+
+    private void Download_Click(object sender, RoutedEventArgs e)
+    {
+        if (_card is { } card && VersionPicker.SelectedItem is FabProjectVersion version)
             card.Host.Download(card, version);
     }
 

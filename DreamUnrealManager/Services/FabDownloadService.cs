@@ -62,9 +62,23 @@ internal sealed class FabDownloadService
             using (response)
             {
                 if (response.StatusCode != HttpStatusCode.OK)
-                    throw HttpFailure(response.StatusCode, "读取 Fab 资产库失败。");
-                using var json = await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false);
-                var pageResult = ParseLibraryPage(json.RootElement);
+                    throw Logged("GET", uri, $"HTTP {(int)response.StatusCode}", HttpFailure(response.StatusCode));
+                using var json = await ReadJsonAsync(response, "GET", uri, cancellationToken).ConfigureAwait(false);
+                FabLibraryPage pageResult;
+                try
+                {
+                    pageResult = ParseLibraryPage(json.RootElement);
+                }
+                catch (FabFailure ex)
+                {
+                    throw Logged("GET", uri, ex.Message, ex);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+                {
+                    // A field of an unexpected type; the library is read again once this is fixed, nothing is lost.
+                    AppLogService.Error($"Fab 资产库响应无法解析：GET {FabHttp.Redact(uri)}", ex, "Fab");
+                    throw new FabFailure("Fab 资产库返回的数据格式和本应用预期的不一样，没能读出资产列表，详情已写入日志。");
+                }
                 foreach (var item in pageResult.Items)
                 {
                     if (!ids.Add(item.Id))
@@ -106,11 +120,11 @@ internal sealed class FabDownloadService
                 continue;
             }
             if (response.StatusCode != HttpStatusCode.OK)
-                throw HttpFailure(response.StatusCode, "获取 Fab 下载清单失败。");
-            using var json = await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false);
+                throw Logged("POST", uri, $"HTTP {(int)response.StatusCode}", HttpFailure(response.StatusCode));
+            using var json = await ReadJsonAsync(response, "POST", uri, cancellationToken).ConfigureAwait(false);
             return FabManifestDescriptor.Parse(json.RootElement);
         }
-        throw new FabFailure("Epic 登录已过期，请重新登录。", expired: true);
+        throw Logged("POST", uri, "HTTP 401", new FabFailure("Epic 登录已过期（Fab 返回 401），请重新登录。", expired: true));
     }
 
     private async Task<HttpResponseMessage> SendAuthorizedAsync(HttpMethod method, Uri uri, string? jsonBody,
@@ -131,12 +145,18 @@ internal sealed class FabDownloadService
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new FabFailure("Fab 服务请求超时。");
+            throw Logged(method.Method, uri, "30 秒没有响应", new FabFailure($"{uri.Host} 30 秒内没有响应。"));
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            throw new FabFailure("无法连接 Fab 服务，请检查网络。");
+            throw Logged(method.Method, uri, $"{FabHttp.Reason(ex)}（{ex.Message}）", new FabFailure($"无法连接 {uri.Host}：{FabHttp.Reason(ex)}。"));
         }
+    }
+
+    private static FabFailure Logged(string method, Uri uri, string outcome, FabFailure failure)
+    {
+        FabHttp.LogFailure(method, uri, outcome);
+        return failure;
     }
 
     private async Task<FabAuthTokens> GetAccessTokenAsync(CancellationToken cancellationToken)
@@ -182,13 +202,16 @@ internal sealed class FabDownloadService
         return new Uri(url);
     }
 
-    private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, string method, Uri uri,
+        CancellationToken cancellationToken)
     {
-        if (response.Content.Headers.ContentType?.MediaType is not { } mediaType
-            || !mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)
-            || response.Content.Headers.ContentLength > MaxJsonBytes
-            || response.Content.Headers.ContentRange is not null)
-            throw new FabFailure("Fab 服务返回了无法识别的响应。");
+        // A page that is not JSON is usually a proxy or Cloudflare page standing in for Fab's answer.
+        var mediaType = response.Content.Headers.ContentType?.MediaType ?? "没有类型";
+        if (!mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase))
+            throw Logged(method, uri, $"HTTP 200，内容类型 {mediaType}",
+                new FabFailure($"Fab 返回的不是数据而是 {mediaType} 页面，可能被代理或 Cloudflare 验证拦下了。"));
+        if (response.Content.Headers.ContentLength > MaxJsonBytes || response.Content.Headers.ContentRange is not null)
+            throw Logged(method, uri, "响应过大或不完整", new FabFailure("Fab 返回的数据过大或不完整。"));
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var memory = new MemoryStream();
         var buffer = new byte[32 * 1024];
@@ -198,11 +221,11 @@ internal sealed class FabDownloadService
             if (read == 0)
                 break;
             if (memory.Length + read > MaxJsonBytes)
-                throw new FabFailure("Fab 服务返回了过大的响应。");
+                throw Logged(method, uri, "响应过大", new FabFailure("Fab 返回的数据过大。"));
             memory.Write(buffer, 0, read);
         }
         try { return JsonDocument.Parse(memory.ToArray(), new JsonDocumentOptions { MaxDepth = 32 }); }
-        catch (JsonException) { throw new FabFailure("Fab 服务返回了无效的 JSON。"); }
+        catch (JsonException) { throw Logged(method, uri, "JSON 无效", new FabFailure("Fab 返回的数据不是有效的 JSON。")); }
     }
 
     internal static FabLibraryPage ParseLibraryPage(JsonElement root)
@@ -270,7 +293,7 @@ internal sealed class FabDownloadService
         {
             var url = image.ValueKind == JsonValueKind.String ? image.GetString()
                 : image.ValueKind == JsonValueKind.Object ? FirstString(image, "url", "src") : null;
-            var width = image.ValueKind == JsonValueKind.Object && image.TryGetProperty("width", out var size) && size.TryGetInt32(out var pixels) ? pixels : 0;
+            var width = image.ValueKind == JsonValueKind.Object && image.TryGetProperty("width", out var size) ? Pixels(size) : 0;
             if (url is { Length: <= 4096 } && Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
                 && uri.UserInfo.Length == 0)
                 images.Add((uri.AbsoluteUri, width));
@@ -284,6 +307,14 @@ internal sealed class FabDownloadService
         return images.Where(image => image.Width >= 300).OrderBy(image => image.Width).Select(image => image.Url).FirstOrDefault()
             ?? images.Select(image => image.Url).FirstOrDefault() ?? "";
     }
+
+    // Fab gives image widths as numbers in some listings and as strings like "1920" in others.
+    private static int Pixels(JsonElement size) => size.ValueKind switch
+    {
+        JsonValueKind.Number when size.TryGetInt32(out var pixels) => pixels,
+        JsonValueKind.String when int.TryParse(size.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out var pixels) => pixels,
+        _ => 0
+    };
 
     private static string[] StringList(JsonElement element, string camel, string snake)
     {
@@ -318,12 +349,14 @@ internal sealed class FabDownloadService
         && value.All(character => !char.IsControl(character) && !char.IsWhiteSpace(character)
             && character is not '/' and not '\\' and not '?' and not '#');
 
-    private static FabFailure HttpFailure(HttpStatusCode status, string message) => status switch
+    private static FabFailure HttpFailure(HttpStatusCode status) => (int)status switch
     {
-        HttpStatusCode.Unauthorized => new FabFailure("Epic 登录已过期，请重新登录。", expired: true),
-        HttpStatusCode.Forbidden => new FabFailure("当前 Epic 账号没有访问这个 Fab 资源的权限。"),
-        HttpStatusCode.NotFound => new FabFailure("Fab 服务没有找到这个资源。"),
-        _ => new FabFailure($"{message}（HTTP {(int)status}）。")
+        401 => new FabFailure("Epic 登录已过期（Fab 返回 401），请重新登录。", expired: true),
+        403 => new FabFailure("Fab 返回 403，拒绝了这个账号的请求。"),
+        404 => new FabFailure("Fab 返回 404，没有找到这个资源。"),
+        429 => new FabFailure("Fab 返回 429，请求太频繁，请稍后再试。"),
+        var code and >= 500 => new FabFailure($"Fab 服务出错（HTTP {code}），请稍后再试。"),
+        var code => new FabFailure($"Fab 返回 HTTP {code}。")
     };
 }
 

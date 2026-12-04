@@ -9,6 +9,8 @@ public sealed record FabBadge(string Label, string Tone);
 
 internal interface IFabCardHost
 {
+    // The engine version the library is filtered to, if any; an expanded card picks the version made for it.
+    string? PreferredEngine { get; }
     void Toggle(FabAssetCard card);
     void Download(FabAssetCard card, FabProjectVersion version);
     void Cancel(FabAssetCard card);
@@ -38,6 +40,8 @@ public sealed class FabAssetCard : ObservableObject
     // Engine versions across all artifacts, newest first, as Fab writes them ("UE_5.7").
     internal string[] Engines { get; private set; } = [];
     internal FabProjectVersion? Version { get; private set; }
+    // The version chosen in the card's picker; until the user picks one the picker shows DefaultVersion.
+    internal FabProjectVersion? Picked { get; set; }
     internal string? Result { get; private set; }
     internal bool IsBusy => State is FabCardState.Waiting or FabCardState.Preparing or FabCardState.Downloading or FabCardState.Cancelling;
 
@@ -65,12 +69,23 @@ public sealed class FabAssetCard : ObservableObject
         private set => SetProperty(ref _detail, value);
     }
 
+    // The newest UE version, or, with an engine filter, the newest version that supports that engine.
+    internal FabProjectVersion? DefaultVersion(string? engine)
+    {
+        static double Newest(FabProjectVersion version) => version.EngineVersions.Select(FabEngine.Order).DefaultIfEmpty(-1).Max();
+        var versions = _asset.Versions.OrderByDescending(Newest).ToList();
+        return (engine is null ? null : versions.FirstOrDefault(version => version.EngineVersions.Contains(engine, StringComparer.OrdinalIgnoreCase)))
+            ?? versions.FirstOrDefault();
+    }
+
     internal void Update(FabLibraryAsset asset)
     {
         // A refresh brings new records for the same assets; only real changes redraw the card and its thumbnail.
         if (Same(_asset, asset))
             return;
         _asset = asset;
+        if (Picked is { } picked && !asset.Versions.Contains(picked))
+            Picked = asset.Versions.FirstOrDefault(version => version.ArtifactId == picked.ArtifactId);
         Describe();
         OnPropertyChanged(nameof(Asset));
     }

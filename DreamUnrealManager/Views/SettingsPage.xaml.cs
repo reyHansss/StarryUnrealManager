@@ -36,6 +36,7 @@ namespace DreamUnrealManager.Views
 
         private bool _fontInitDone;
         private bool _loadingOpacitySettings = true;
+        private bool _loadingFabScanMode = true;
 
         private AppearanceSettingsService appearanceSettings
         {
@@ -58,6 +59,9 @@ namespace DreamUnrealManager.Views
         private async void SettingsPage_Loaded(object sender, RoutedEventArgs e)
         {
             UpdateFabDownloadFolder();
+            _loadingFabScanMode = true;
+            FabScanModeComboBox.SelectedIndex = FabScanStore.Mode == FabScanMode.Full ? 1 : 0;
+            _loadingFabScanMode = false;
             LoadFonts();
             LoadIdeSettings();
             LoadDefaultIdeSetting();
@@ -137,6 +141,21 @@ namespace DreamUnrealManager.Views
             var folder = SettingsService.Get<string?>(SettingsService.FabDownloadDirectoryKey);
             FabDownloadFolderPath.Text = string.IsNullOrWhiteSpace(folder)
                 ? "Fab_FolderNotSet".GetLocalized() : folder;
+        }
+
+        // 下次点一键入库 → 全部免费时生效
+        private void FabScanMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loadingFabScanMode || (FabScanModeComboBox.SelectedItem as ComboBoxItem)?.Tag is not string mode)
+                return;
+            try
+            {
+                SettingsService.Set(SettingsService.FabAllFreeScanKey, mode);
+            }
+            catch (Exception ex)
+            {
+                AppLogService.Error("保存全部免费扫描方式失败", ex, "Settings");
+            }
         }
 
         private async void FabDownloadFolder_Click(object sender, RoutedEventArgs e)

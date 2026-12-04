@@ -19,6 +19,8 @@ public sealed partial class FabPage
 {
     private FabClaimRun? _claim;
     private FabClaimSource _claimSource;
+    // What this "all free" run reads, shown in its title: a full scan (maybe continuing an earlier one) or new listings.
+    private string _claimScan = "";
     private CancellationTokenSource? _claimCancel;
     private FabClaimSource? _claimAfterLogin;
     private DispatcherQueueTimer? _claimTimer;
@@ -39,6 +41,11 @@ public sealed partial class FabPage
         _claimAfterLogin = null;
         _claimSource = source;
         _claim = null;
+        var mode = FabScanStore.Mode;
+        var resumed = source == FabClaimSource.AllFree && mode == FabScanMode.Full ? FabScanStore.Load() : null;
+        var progress = mode == FabScanMode.Full ? resumed ?? new FabScanProgress { StartedAt = DateTimeOffset.UtcNow } : null;
+        _claimScan = source != FabClaimSource.AllFree ? ""
+            : mode == FabScanMode.NewOnly ? "只扫新上架" : resumed is null ? "完整扫描" : "完整扫描（接着上次的位置）";
         _claimEnd = "";
         _claimStatus = "正在打开 Fab 网页…";
         ClaimResultsButton.IsChecked = false;
@@ -56,7 +63,7 @@ public sealed partial class FabPage
         try
         {
             using var page = await FabWebSession.OpenFabPageAsync(address, cancel.Token);
-            var run = _claim = new FabClaimRun(page);
+            var run = _claim = new FabClaimRun(page, checkout: new FabCheckoutPage(page.Web));
             run.Changed += UpdateClaim;
             try
             {
@@ -80,7 +87,11 @@ public sealed partial class FabPage
             }
             else
             {
-                await run.ScanAllFreeAsync(cancel.Token);
+                // Each finished page is saved, so a stop, a rate limit or a closed app continues there next time;
+                // a complete scan clears it and the next full scan starts from the newest listings again.
+                await run.ScanAllFreeAsync(mode, progress, FabScanStore.Save, cancel.Token);
+                if (progress is { Complete: true })
+                    FabScanStore.Delete();
             }
             _claimEnd = "完成";
         }
@@ -125,9 +136,10 @@ public sealed partial class FabPage
         var visible = running || _claimEnd.Length > 0;
         ClaimPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         ClaimButton.IsEnabled = !running;
+        UpdateNotices();
         if (!visible)
             return;
-        var source = _claimSource == FabClaimSource.LimitedTimeFree ? "当期限免" : "全部免费";
+        var source = _claimSource == FabClaimSource.LimitedTimeFree ? "当期限免" : $"全部免费 · {_claimScan}";
         ClaimRing.IsActive = running;
         ClaimRing.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
         ClaimDoneIcon.Visibility = !running && _claimEnd == "完成" ? Visibility.Visible : Visibility.Collapsed;
@@ -141,6 +153,8 @@ public sealed partial class FabPage
             var parts = new List<string> { $"已入库 {run.Added}", $"已拥有 {run.Owned}", $"失败 {run.Failed}" };
             if (run.NeedsWeb > 0)
                 parts.Add($"需在网页处理 {run.NeedsWeb}");
+            if (running && run.Position.Length > 0)
+                parts.Add($"正在读 {run.Position}");
             if (running && run.RateLimitWait > TimeSpan.Zero)
                 parts.Add($"Fab 限流，{Math.Ceiling(run.RateLimitWait.TotalSeconds):F0} 秒后继续");
             ClaimCounts.Text = string.Join(" · ", parts);

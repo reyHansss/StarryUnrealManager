@@ -73,7 +73,7 @@ public sealed partial class FabPage : IFabCardHost
     {
         var tokens = await _oauth.ExchangeAsync(code, CancellationToken.None);
         _session.SignIn(tokens);
-        PageError.IsOpen = false;
+        ClearError();
         if (_cache is { } cache && cache.AccountId != tokens.AccountId)
         {
             _cache = null;
@@ -104,7 +104,7 @@ public sealed partial class FabPage : IFabCardHost
             var assets = await Service.GetLibraryAsync(CancellationToken.None);
             if (_session.Snapshot() is not { } tokens)
                 return;
-            PageError.IsOpen = false;
+            ClearError();
             ApplyLibrary(assets);
             _cache = FabLibraryCache.Create(tokens.AccountId, tokens.DisplayName, assets);
             var cache = _cache;
@@ -113,7 +113,7 @@ public sealed partial class FabPage : IFabCardHost
         catch (FabFailure ex) when (ex.Expired)
         {
             _session.SignOut();
-            ShowError("Epic 登录已过期", "请重新登录后刷新资产库。");
+            ShowError("Epic 登录已过期", $"{ex.Message} 重新登录后会自动刷新资产库。");
         }
         catch (Exception ex)
         {
@@ -311,6 +311,7 @@ public sealed partial class FabPage : IFabCardHost
             return;
         _loggingIn = true;
         LoginNotice.IsOpen = true;
+        UpdateNotices();
         ShowSection(web: true, openHome: false);
         _ = OpenWebAsync(FabWebSession.LoginUri);
         UpdateAccount();
@@ -322,6 +323,7 @@ public sealed partial class FabPage : IFabCardHost
     {
         _loggingIn = false;
         LoginNotice.IsOpen = false;
+        UpdateNotices();
         if (!signedIn)
         {
             CancelPendingDownloads();
@@ -367,7 +369,11 @@ public sealed partial class FabPage : IFabCardHost
         catch (Exception ex)
         {
             AppLogService.Error("Epic 登录没有完成", ex, "Fab");
-            ShowError("登录没有完成", Describe(ex));
+            // Still on Epic's page the web view shows it; once back in the library, the library does.
+            if (_loggingIn)
+                ShowWebError("登录没有完成", Describe(ex));
+            else
+                ShowError("登录没有完成", Describe(ex));
         }
     }
 
@@ -391,6 +397,8 @@ public sealed partial class FabPage : IFabCardHost
             AppLogService.Error("退出 Fab 网页登录失败", ex, "Fab");
         }
     }
+
+    string? IFabCardHost.PreferredEngine => (EngineFilter.SelectedItem as FilterOption)?.Value;
 
     void IFabCardHost.Toggle(FabAssetCard card)
     {

@@ -333,6 +333,19 @@ public sealed class FabDownloadTests
     }
 
     [Fact]
+    public void ImageWidthsGivenAsTextStillPickTheThumbnail()
+    {
+        // The signed-in library lists some image widths as strings; that once failed the whole library.
+        using var json = JsonDocument.Parse("""
+            {"results":[{"assetId":"item","assetNamespace":"ns","title":"test","images":[
+              {"url":"https://media.fab.com/a.jpg","width":"144"},{"url":"https://media.fab.com/b.jpg","width":"320"},
+              {"url":"https://media.fab.com/c.jpg","width":{"px":1280}},{"url":"https://media.fab.com/d.jpg","width":true}]}],
+             "cursors":{"next":null}}
+            """);
+        Assert.Equal("https://media.fab.com/b.jpg", Assert.Single(FabDownloadService.ParseLibraryPage(json.RootElement).Items).Thumbnail);
+    }
+
+    [Fact]
     public void NullCursorEndsLibraryPaginationLikeTheExtension()
     {
         using var json = JsonDocument.Parse("""{"results":[],"cursors":{"next":null}}""");

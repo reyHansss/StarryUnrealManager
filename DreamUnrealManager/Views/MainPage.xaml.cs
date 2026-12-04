@@ -48,6 +48,7 @@ public sealed partial class MainPage : Page
 
 
         InitializeComponent();
+        FabTileIcon.Data = FabLogo.Geometry();
 
         // 加载收藏项目
         LoadFavoriteProjects();

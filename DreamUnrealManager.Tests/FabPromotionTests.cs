@@ -136,13 +136,127 @@ public sealed class FabPromotionTests
                 : Ok(new { title = "New", licenses = new[] { new { slug = "professional", offerId = "offer", priceTier = new { price = 0 } } } });
         });
         var run = new FabClaimRun(fab, Fast);
-        await run.ScanAllFreeAsync(default);
+        await run.ScanAllFreeAsync(FabScanMode.NewOnly, null, null, default);
 
         var searches = fab.Requests.Where(request => request.Path.StartsWith("/i/listings/search")).Select(request => request.Path).ToList();
         Assert.Equal(4, searches.Count(path => path.Contains("channels=unreal-engine")));
         Assert.Equal(3, searches.Count(path => path.Contains("seller=Quixel")));
         Assert.DoesNotContain(searches, path => path.Contains("unity") || path.Contains("uefn"));
         Assert.Equal((1, 6), (run.Added, run.Owned));
+    }
+
+    [Fact]
+    public void LicenseOrderIsProfessionalThenPersonalThenAnyOtherZeroPrice()
+    {
+        var now = Now;
+        var free = new FabPrice(0, null, null, null);
+        var promoted = new FabPrice(399.58m, 0, now.AddDays(-1), now.AddDays(1));
+        var paid = new FabPrice(19.99m, null, null, null);
+        FabListing Listing(FabPrice professional, FabPrice personal, FabPrice other) => new("Asset",
+        [
+            new FabLicense("personal", "Personal", "personal", personal),
+            new FabLicense("cc0", "CC0", "other", other),
+            new FabLicense("professional", "Professional", "professional", professional)
+        ]);
+
+        Assert.Equal("professional", Listing(promoted, free, free).Choose(null, now)!.OfferId);
+        Assert.Equal("personal", Listing(paid, promoted, free).Choose(null, now)!.OfferId);
+        Assert.Equal("other", Listing(paid, paid, free).Choose(null, now)!.OfferId);
+        Assert.Null(Listing(paid, paid, paid).Choose(null, now));
+        // A promotion counts only inside its window, and only at exactly 0; fresh prices replace the listing's copy.
+        Assert.Null(Listing(promoted with { DiscountEnd = now }, paid, paid).Choose(null, now));
+        Assert.Null(Listing(promoted with { DiscountStart = now.AddSeconds(1) }, paid, paid).Choose(null, now));
+        Assert.Null(Listing(promoted with { DiscountedPrice = 0.01m }, paid, paid).Choose(null, now));
+        Assert.Equal("personal", Listing(promoted, promoted, paid).Choose(new Dictionary<string, FabPrice> { ["professional"] = paid }, now)!.OfferId);
+    }
+
+    [Fact]
+    public async Task PromotionToZeroGoesThroughCheckoutAndCountsOnceFabListsItAsOwned()
+    {
+        var owned = false;
+        var promotion = new
+        {
+            price = 399.58, discountedPrice = 0, discountStartDate = "2026-12-01T15:00:00Z", discountEndDate = "2026-12-15T14:59:00Z"
+        };
+        var fab = new FakeFab(request => request.Path switch
+        {
+            var path when path.StartsWith("/i/users/me/listings-states") => Ok(new[]
+                { new { uid = "promo", acquired = owned }, new { uid = "unsafe", acquired = false } }.Where(state => path.Contains(state.uid)).ToArray()),
+            "/i/listings/promo" or "/i/listings/unsafe" => Ok(new
+            {
+                title = request.Path[12..],
+                licenses = new object[]
+                {
+                    new { slug = "personal", name = "Personal", offerId = "personal-offer", priceTier = promotion },
+                    new { slug = "professional", name = "Professional", offerId = "professional-offer", priceTier = promotion }
+                }
+            }),
+            "/i/listings/promo/prices-infos" or "/i/listings/unsafe/prices-infos" => Ok(new
+            {
+                offers = new[] { "personal-offer", "professional-offer" }.Select(offerId => new
+                {
+                    offerId, price = 399.58, discountedPrice = 0.0, discountStartDate = "2026-12-01T15:00:00.000Z", discountEndDate = "2026-12-15T14:59:00.000Z"
+                })
+            }),
+            _ => new FabWebResponse(404, "", null)
+        });
+        var checkout = new FakeCheckout(order =>
+        {
+            if (order.Uid == "unsafe")
+                return new FabCheckoutResult(false, "结算单合计是 1，不是 0");
+            owned = true;
+            return new FabCheckoutResult(true, "Epic 回复 COMPLETED");
+        });
+        var run = new FabClaimRun(fab, Fast with { OwnershipPoll = TimeSpan.FromMilliseconds(5) }, checkout, () => Now);
+        await run.ClaimAsync(["promo", "unsafe"], default);
+
+        Assert.Equal((1, 1, 0), (run.Added, run.NeedsWeb, run.Failed));
+        Assert.All(checkout.Orders, order => Assert.Equal("professional-offer", order.OfferId));
+        Assert.DoesNotContain(fab.Requests, request => request.Method == "POST");
+        Assert.Contains("0 元结算", Assert.Single(run.Items, item => item.Outcome == FabClaimOutcome.Added).Detail);
+        Assert.Contains("合计是 1", Assert.Single(run.Items, item => item.Outcome == FabClaimOutcome.NeedsWeb).Detail);
+    }
+
+    [Fact]
+    public async Task FullScanReadsToTheLastPageSavesEachPageAndResumes()
+    {
+        var fab = new FakeFab(request =>
+        {
+            if (request.Path.StartsWith("/i/listings/search"))
+            {
+                var page = request.Path.Contains("cursor=") ? int.Parse(request.Path[(request.Path.LastIndexOf('=') + 1)..]) : 0;
+                var feed = request.Path.Contains("Quixel") ? "q" : "u";
+                return Ok(new { results = new[] { new { uid = $"{feed}{page}" } }, cursors = new { next = page < 5 ? (page + 1).ToString() : null } });
+            }
+            var uid = request.Path[(request.Path.IndexOf('=') + 1)..];
+            return Ok(new[] { new { uid, acquired = true } });
+        });
+        var saves = new List<string>();
+        var progress = new FabScanProgress { StartedAt = Now };
+        progress.Feeds["UE"] = new FabFeedState(null, 6, true);
+        progress.Feeds["Quixel"] = new FabFeedState("3", 3, false);
+        var run = new FabClaimRun(fab, Fast);
+        await run.ScanAllFreeAsync(FabScanMode.Full, progress, saved => saves.Add($"{saved.Feeds["Quixel"].Cursor}/{saved.Feeds["Quixel"].Pages}"), default);
+
+        var searches = fab.Requests.Where(request => request.Path.StartsWith("/i/listings/search")).Select(request => request.Path).ToList();
+        Assert.DoesNotContain(searches, path => path.Contains("unreal-engine"));
+        Assert.Equal(["3", "4", "5"], searches.Select(path => path[(path.LastIndexOf('=') + 1)..]));
+        Assert.Equal(["4/4", "5/5", "/6"], saves);
+        Assert.True(progress.Complete);
+        Assert.Equal(3, run.Owned);
+    }
+
+    [Fact]
+    public async Task RepeatedCursorStopsOnlyThatFeed()
+    {
+        var fab = new FakeFab(request => request.Path.StartsWith("/i/listings/search")
+            ? Ok(new { results = Array.Empty<object>(), cursors = new { next = request.Path.Contains("Quixel") ? null : "same" } })
+            : Ok(Array.Empty<object>()));
+        var run = new FabClaimRun(fab, Fast);
+        await run.ScanAllFreeAsync(FabScanMode.Full, null, null, default);
+
+        Assert.Contains("重复的翻页位置", Assert.Single(run.Items).Detail);
+        Assert.Contains(fab.Requests, request => request.Path.Contains("Quixel"));
     }
 
     [Fact]
@@ -156,6 +270,17 @@ public sealed class FabPromotionTests
     }
 
     private static FabWebResponse Ok(object value) => new(200, JsonSerializer.Serialize(value), null);
+
+    private sealed class FakeCheckout(Func<FabCheckoutOrder, FabCheckoutResult> place) : IFabCheckout
+    {
+        public List<FabCheckoutOrder> Orders { get; } = [];
+
+        public Task<FabCheckoutResult> CheckoutAsync(FabCheckoutOrder order, CancellationToken token)
+        {
+            lock (Orders) Orders.Add(order);
+            return Task.FromResult(place(order));
+        }
+    }
 
     private sealed record Request(string Method, string Path, IReadOnlyDictionary<string, string>? Form, bool Csrf, TimeSpan Started);
 

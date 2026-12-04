@@ -162,7 +162,8 @@
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem x:Name="FabNavItem" x:Uid="Shell_Fab" helpers:NavigationHelper.NavigateTo="DreamUnrealManager.ViewModels.FabViewModel">
                     <NavigationViewItem.Icon>
-                        <BitmapIcon UriSource="ms-appx:///Assets/Fab.png" />
+                        <!-- 矢量的 Fab 标志（FabLogo），构造时填入 -->
+                        <PathIcon x:Name="FabNavIcon" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>

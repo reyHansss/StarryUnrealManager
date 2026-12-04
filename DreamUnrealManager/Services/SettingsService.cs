@@ -9,6 +9,8 @@ namespace DreamUnrealManager.Services
     public static class SettingsService
     {
         internal const string FabDownloadDirectoryKey = "Fab.DownloadDirectory";
+        // 一键入库「全部免费」读到哪：NewOnly 只扫新上架，Full 每次扫到最后一页
+        internal const string FabAllFreeScanKey = "Fab.AllFreeScan";
 
         private static readonly string Dir = ConfigBackupService.ConfigDirectory;
         private static readonly string FilePath = Path.Combine(Dir, "settings.json");

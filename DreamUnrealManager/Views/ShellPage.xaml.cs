@@ -37,6 +37,7 @@ public sealed partial class ShellPage : Page
         ViewModel = viewModel;
         AppearanceSettingsService.Instance.ApplyOpacity();
         InitializeComponent();
+        FabNavIcon.Data = FabLogo.Geometry();
 
         ViewModel.NavigationService.Frame = NavigationFrame;
         ViewModel.NavigationViewService.Initialize(NavigationViewControl);
@@ -92,7 +93,8 @@ public sealed partial class ShellPage : Page
         PageIcon.Content = item?.Icon switch
         {
             FontIcon icon => new FontIcon { Glyph = icon.Glyph, FontFamily = icon.FontFamily, FontSize = 24 },
-            BitmapIcon icon => new BitmapIcon { UriSource = icon.UriSource, Width = 24, Height = 24 },
+            // Fab's is the only path icon in the pane.
+            PathIcon => new Viewbox { Width = 24, Height = 24, Child = new PathIcon { Data = FabLogo.Geometry() } },
             _ when ReferenceEquals(item, NavigationViewControl.SettingsItem) => new FontIcon { Glyph = "\uE713", FontSize = 24 },
             _ => null
         };

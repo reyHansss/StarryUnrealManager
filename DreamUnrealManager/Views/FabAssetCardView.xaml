@@ -18,7 +18,7 @@
     <Border x:Name="CardBorder" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
         <VisualStateManager.VisualStateGroups>
-            <!-- 展开选版本和下载中的卡片描强调色边框 -->
+            <!-- 展开选版本和下载中的卡片描强调色边框；下载中选版本这一行换成进度和取消 -->
             <VisualStateGroup x:Name="ExpansionStates">
                 <VisualState x:Name="Collapsed" />
                 <VisualState x:Name="Expanded">
@@ -33,23 +33,27 @@
                 <VisualState x:Name="Idle" />
                 <VisualState x:Name="Waiting">
                     <VisualState.Setters>
+                        <Setter Target="PickerRow.Visibility" Value="Collapsed" />
                         <Setter Target="StatusRow.Visibility" Value="Visible" />
                         <Setter Target="ProgressBar.Visibility" Value="Collapsed" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="Preparing">
                     <VisualState.Setters>
+                        <Setter Target="PickerRow.Visibility" Value="Collapsed" />
                         <Setter Target="StatusRow.Visibility" Value="Visible" />
                         <Setter Target="ProgressBar.IsIndeterminate" Value="True" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="Downloading">
                     <VisualState.Setters>
+                        <Setter Target="PickerRow.Visibility" Value="Collapsed" />
                         <Setter Target="StatusRow.Visibility" Value="Visible" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="Cancelling">
                     <VisualState.Setters>
+                        <Setter Target="PickerRow.Visibility" Value="Collapsed" />
                         <Setter Target="StatusRow.Visibility" Value="Visible" />
                     </VisualState.Setters>
                 </VisualState>
@@ -104,15 +108,21 @@
 
             <StackPanel x:Name="DetailPanel" Visibility="Collapsed" Spacing="10" Padding="14,12,14,14"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
-                <TextBlock x:Name="PickerLabel" Text="选择要下载的版本" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <ComboBox x:Name="VersionPicker" HorizontalAlignment="Stretch" PlaceholderText="选择版本…"
-                          SelectionChanged="VersionPicker_SelectionChanged" AutomationProperties.Name="选择要下载的版本">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="services:FabProjectVersion">
-                            <TextBlock Text="{x:Bind Display}" TextTrimming="CharacterEllipsis" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
+                <TextBlock x:Name="PickerLabel" Text="选择要下载的版本" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextTrimming="CharacterEllipsis" />
+                <!-- 选好版本点「下载」才开始；默认选最新的 UE 版本，资产库按引擎版本筛选时选支持它的那一项 -->
+                <Grid x:Name="PickerRow" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <ComboBox x:Name="VersionPicker" HorizontalAlignment="Stretch" PlaceholderText="选择版本…"
+                              SelectionChanged="VersionPicker_SelectionChanged" AutomationProperties.Name="选择要下载的版本">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="services:FabProjectVersion">
+                                <TextBlock Text="{x:Bind Display}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button x:Name="DownloadButton" Grid.Column="1" Content="下载" MinWidth="72" VerticalAlignment="Center"
+                            Style="{StaticResource AccentButtonStyle}" Click="Download_Click" />
+                </Grid>
                 <Grid x:Name="StatusRow" ColumnDefinitions="Auto,*" ColumnSpacing="12" Visibility="Collapsed">
                     <Button x:Name="CancelButton" Content="取消" MinWidth="72" Click="Cancel_Click" VerticalAlignment="Center">
                         <!-- 和截图一样的红色取消按钮 -->

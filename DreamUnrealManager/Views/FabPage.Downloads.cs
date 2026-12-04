@@ -52,6 +52,7 @@ public sealed partial class FabPage
         foreach (var (card, _) in _pending.Where(item => item.Card.State == FabCardState.Waiting))
             card.Finish(FabCardState.Cancelled, "已取消。");
         _pending.Clear();
+        UpdateFolderNotice();
     }
 
     void IFabCardHost.Cancel(FabAssetCard card)
@@ -60,6 +61,7 @@ public sealed partial class FabPage
         {
             _pending.RemoveAll(item => item.Card == card);
             card.Finish(FabCardState.Cancelled, "已取消。");
+            UpdateFolderNotice();
         }
         else if (_jobs.FirstOrDefault(job => job.Card == card) is { } job && !job.Cancellation.IsCancellationRequested)
         {
