@@ -1,11 +1,13 @@
 using System.Text.Json;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
 using Microsoft.Web.WebView2.Core;
+using Windows.Foundation;
 
 namespace DreamUnrealManager.Services;
 
 // Fab's own checkout for an offer a promotion takes to zero, run in a hidden page of its own, one order at a time. The
-// order is placed with Fab's "buy now" link for that single offer, so nothing in the cart is touched; FabCheckout.js
-// stops the submission unless Epic previews exactly that offer at a zero total, paid with nothing.
+// order is placed with Fab's "buy now" link for that single offer; FabCheckout.js verifies the order and free checkout page.
 internal sealed class FabCheckoutPage(CoreWebView2 fabPage) : IFabCheckout
 {
     private const string PageUrl = "https://www.fab.com/payment/web/purchase";
@@ -16,7 +18,6 @@ internal sealed class FabCheckoutPage(CoreWebView2 fabPage) : IFabCheckout
         using var reader = new StreamReader(script);
         return reader.ReadToEnd().TrimEnd();
     });
-    private static CoreWebView2Controller? _view;
 
     public async Task<FabCheckoutResult> CheckoutAsync(FabCheckoutOrder order, CancellationToken token)
     {
@@ -29,22 +30,25 @@ internal sealed class FabCheckoutPage(CoreWebView2 fabPage) : IFabCheckout
         await Gate.WaitAsync(token);
         try
         {
-            var web = (_view ??= await FabWebSession.CreateHiddenAsync()).CoreWebView2;
-            var expected = JsonSerializer.Serialize(new { offerId = order.OfferId, @namespace = store.Namespace });
-            var guard = await web.AddScriptToExecuteOnDocumentCreatedAsync($"{Script.Value}({expected});");
+            var window = new Window { Title = "Fab · 请完成 Epic 安全检查，随后自动继续" };
+            CoreWebView2Controller? controller = null;
             try
             {
+                controller = await FabWebSession.CreateHiddenAsync(window);
+                var web = controller.CoreWebView2;
+                var expected = JsonSerializer.Serialize(new { offerId = order.OfferId, @namespace = store.Namespace, title = order.Title });
+                await web.AddScriptToExecuteOnDocumentCreatedAsync($"{Script.Value}({expected});");
                 AppLogService.Info($"开始 0 元结算：{order.Title}（{order.Uid}）", "Fab");
                 if (!await FabWebSession.NavigateAsync(web, address, TimeSpan.FromSeconds(45), token))
                     return Logged(order, new FabCheckoutResult(false, "结算页没有打开"));
-                if (!Uri.TryCreate(web.Source, UriKind.Absolute, out var source) || source.GetLeftPart(UriPartial.Path) != PageUrl)
+                if (!IsCheckoutPage(web.Source))
                     return Logged(order, new FabCheckoutResult(false, "结算页跳到了别的页面，可能需要重新登录 Fab"));
-                return Logged(order, await DriveAsync(web, token));
+                return Logged(order, await DriveAsync(window, controller, token));
             }
             finally
             {
-                web.RemoveScriptToExecuteOnDocumentCreated(guard);
-                web.Navigate("about:blank");
+                controller?.Close();
+                window.Close();
             }
         }
         finally
@@ -53,31 +57,93 @@ internal sealed class FabCheckoutPage(CoreWebView2 fabPage) : IFabCheckout
         }
     }
 
-    // Polls the page script until the order is placed or stopped. After the button is pressed nothing is decided here
-    // any more: the run reads Fab's library state to see whether the listing arrived.
-    private static async Task<FabCheckoutResult> DriveAsync(CoreWebView2 web, CancellationToken token)
+    private static async Task<FabCheckoutResult> DriveAsync(Window window, CoreWebView2Controller controller, CancellationToken token)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(120);
+        var deadline = DateTime.UtcNow.AddSeconds(120);
         var submitted = false;
-        while (DateTime.UtcNow < deadline)
+        var challengeShown = false;
+        var closed = false;
+        var loggedRequests = new HashSet<string>(StringComparer.Ordinal);
+        var web = controller.CoreWebView2;
+        var appWindow = window.AppWindow;
+        void FitWebView()
         {
-            await Task.Delay(500, token);
-            var reply = await web.ExecuteScriptAsync("window.__starrryCheckout ? window.__starrryCheckout.step() : null");
-            using var json = JsonDocument.Parse(reply);
-            var root = json.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-                // The page left the checkout document; after a submission that is how a finished order can look.
-                return submitted ? new FabCheckoutResult(true, "结算页已离开") : new FabCheckoutResult(false, "结算页没有加载完成");
-            var status = Text(root, "status");
-            submitted = root.TryGetProperty("submitted", out var sent) && sent.ValueKind == JsonValueKind.True;
-            if (status == "unsafe")
-                return new FabCheckoutResult(false, Text(root, "reason"));
-            if (status == "done")
-                return new FabCheckoutResult(true, $"Epic 回复 {Text(root, "confirm")}");
+            var size = appWindow.ClientSize;
+            controller.Bounds = new Rect(0, 0, size.Width, size.Height);
         }
-        return submitted ? new FabCheckoutResult(true, "提交后 120 秒没有收到回复")
-            : new FabCheckoutResult(false, "结算页 120 秒内没有完成，可能需要在网页操作");
+        void WindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+        {
+            if (args.DidSizeChange)
+                FitWebView();
+            if (args.DidPositionChange)
+                controller.NotifyParentWindowPositionChanged();
+        }
+        void WindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+        {
+            args.Cancel = true;
+            closed = true;
+            sender.Hide();
+            web.Navigate("about:blank");
+        }
+
+        appWindow.Changed += WindowChanged;
+        appWindow.Closing += WindowClosing;
+        try
+        {
+            while (DateTime.UtcNow < deadline && !closed)
+            {
+                await Task.Delay(500, token);
+                if (closed)
+                    break;
+                var reply = await web.ExecuteScriptAsync("window.__starrryCheckout ? window.__starrryCheckout.step() : null");
+                using var json = JsonDocument.Parse(reply);
+                var root = json.RootElement;
+                if (root.ValueKind != JsonValueKind.Object)
+                {
+                    if (submitted)
+                        return new FabCheckoutResult(true, "结算页已离开");
+                    if (challengeShown && IsCheckoutPage(web.Source))
+                        continue;
+                    return new FabCheckoutResult(false, "结算页没有加载完成");
+                }
+                if (root.TryGetProperty("requests", out var requests) && requests.ValueKind == JsonValueKind.Array)
+                    foreach (var request in requests.EnumerateArray())
+                        if (request.ValueKind == JsonValueKind.String && loggedRequests.Add(request.GetString()!))
+                            AppLogService.Info($"结算页附加请求：{request.GetString()}", "Fab");
+                var status = Text(root, "status");
+                submitted |= root.TryGetProperty("submitted", out var sent) && sent.ValueKind == JsonValueKind.True;
+                if (status == "unsafe")
+                    return new FabCheckoutResult(submitted, Text(root, "reason"));
+                if (status == "done")
+                    return new FabCheckoutResult(true, $"Epic 回复 {Text(root, "confirm")}");
+                if (!challengeShown && root.TryGetProperty("challenge", out var challenge) && challenge.ValueKind == JsonValueKind.True)
+                {
+                    challengeShown = true;
+                    deadline = DateTime.UtcNow.AddMinutes(5);
+                    appWindow.ResizeClient(new Windows.Graphics.SizeInt32(960, 720));
+                    FitWebView();
+                    controller.IsVisible = true;
+                    window.Activate();
+                    controller.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
+                    AppLogService.Info("等待用户在 Fab 结算窗口完成 Epic 安全检查", "Fab");
+                }
+            }
+            if (closed)
+                return new FabCheckoutResult(submitted, "已关闭 Epic 安全检查窗口");
+            if (submitted)
+                return new FabCheckoutResult(true, "提交后没有收到结算结果");
+            return new FabCheckoutResult(false, challengeShown ? "Epic 安全检查后的结算未在 5 分钟内完成，请在网页处理"
+                : "结算页 120 秒内没有完成，可能需要在网页操作");
+        }
+        finally
+        {
+            appWindow.Closing -= WindowClosing;
+            appWindow.Changed -= WindowChanged;
+        }
     }
+
+    private static bool IsCheckoutPage(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out var source) && source.GetLeftPart(UriPartial.Path) == PageUrl;
 
     // The store namespace and merchant group come from the configuration every Fab page carries.
     private async Task<(string Namespace, string MerchantGroup)?> ReadStoreAsync()

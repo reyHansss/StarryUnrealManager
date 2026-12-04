@@ -195,10 +195,10 @@ internal static class FabWebSession
         }
     }
 
-    internal static async Task<CoreWebView2Controller> CreateHiddenAsync()
+    internal static async Task<CoreWebView2Controller> CreateHiddenAsync(Microsoft.UI.Xaml.Window? host = null)
     {
         var environment = await EnvironmentAsync();
-        var window = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+        var window = WinRT.Interop.WindowNative.GetWindowHandle(host ?? App.MainWindow);
         var controller = await environment.CreateCoreWebView2ControllerAsync(CoreWebView2ControllerWindowReference.CreateFromWindowHandle((ulong)window));
         controller.IsVisible = false;
         // A desktop-sized viewport keeps Fab on its normal layout even though nobody sees this view.

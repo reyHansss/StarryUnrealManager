@@ -1,12 +1,18 @@
 (function (expected) {
     // Runs before Fab's checkout page (AddScriptToExecuteOnDocumentCreated) and only in that page. It watches the page's
-    // requests to Epic's payment service: the order passes only when it is exactly the expected offer at a zero total,
-    // paid with nothing. step() is polled by the app; it ticks required agreements and presses the free checkout button.
+    // requests to Epic's payment service and checks the free checkout page before pressing Add to library.
     if (window !== window.top || location.origin !== 'https://www.fab.com' || location.pathname !== '/payment/web/purchase')
         return;
     const api = 'https://payment-website-pci.ol.epicgames.com/v2/purchase/';
-    const known = ['initialize', 'order-preview', 'confirm-order'];
-    const state = { status: 'loading', reason: '', order: null, submitted: false, confirm: '', clicked: false, readySince: 0, ticked: [] };
+    const previews = ['initial-preview', 'redo-initial-preview', 'order-preview'];
+    const readMethods = ['GET', 'HEAD', 'OPTIONS'];
+    // Epic estimates the reward on this endpoint. It does not redeem one.
+    const estimateReward = 'get-earn-reward';
+    const billingMessage = '结算页要求填写账单地址，请在网页里完成一次';
+    const orderSent = window.sessionStorage?.getItem('starrryCheckoutSubmitted') === '1';
+    const state = { status: orderSent ? 'confirming' : 'loading', reason: '', order: null, freeCheckout: false, offerTitle: expected.title, submitted: orderSent, confirm: '', clicked: false, readySince: 0 };
+    const requests = new Set();
+    let previewSequence = 0;
     const zero = value => value === 0;
 
     function stop(reason) {
@@ -55,13 +61,14 @@
             return state.reason;
         if (state.submitted)
             return '重复提交';
-        if (!state.order || orderProblem(state.order))
+        if (state.freeCheckout ? !state.clicked : orderProblem(state.order))
             return '结算单还没确认是 0 元';
         let payload;
         try { payload = JSON.parse(typeof body === 'string' ? body : ''); } catch { return '读不出提交内容'; }
         if (!payload || typeof payload !== 'object')
             return '读不出提交内容';
-        if (payload.totalAmount !== 0)
+        // Epic omits totalAmount when the verified free checkout skips the preview.
+        if (payload.totalAmount !== 0 && !(state.freeCheckout && payload.totalAmount === undefined))
             return `提交的金额是 ${payload.totalAmount}，不是 0`;
         if (payload.redeemRewardAmount !== 0)
             return '提交会扣 Epic 奖励';
@@ -70,14 +77,31 @@
         for (const [key, value] of Object.entries(payload)) {
             if (/amount|price|reward|wallet|balance|credit/i.test(key) && typeof value === 'number' && value !== 0)
                 return `提交内容的 ${key} 不是 0`;
-            if (/payment/i.test(key) && key !== 'storePaymentMethod' && value !== null && value !== undefined && value !== '' &&
+            if (/payment|billingAccount|gatewayType|includeAccountBalance/i.test(key) && key !== 'storePaymentMethod' &&
+                value !== null && value !== undefined && value !== '' &&
                 value !== false && !(Array.isArray(value) && value.length === 0))
                 return `提交内容带有支付信息（${key}）`;
         }
         return '';
     }
 
-    function previewed(status, data) {
+    function initialized(status, data) {
+        if (status !== 200 || state.status !== 'loading' || previewSequence !== 0 ||
+            data?.purchasePricing?.isTotalPriceZero !== true || data.isSubscription || data.blockPurchaseInfo?.block)
+            return;
+        const line = data.lineOffers?.[0];
+        const offers = Object.values(data.offers ?? {});
+        const offer = offers[0];
+        if (data.lineOffers?.length !== 1 || line?.offerId !== expected.offerId || line.namespace !== expected.namespace ||
+            line.quantity !== 1 || offers.length !== 1 || offer?.id !== expected.offerId || offer.namespace !== expected.namespace)
+            return;
+        const offerTitle = typeof offer.title === 'string' ? offer.title : expected.title;
+        Object.assign(state, { status: 'ready', freeCheckout: true, offerTitle, readySince: Date.now() });
+    }
+
+    function previewed(status, data, sequence) {
+        if (sequence !== previewSequence || state.submitted || state.status === 'unsafe')
+            return;
         if (status !== 200)
             return stop(`读取结算单失败（HTTP ${status}）`);
         state.order = data?.orderResponse ?? null;
@@ -95,71 +119,102 @@
         state.status = 'done';
     }
 
-    // Requests the guard does not know are stopped too: an unknown purchase call is treated as unsafe.
-    function check(url, body) {
-        if (!url.startsWith(api))
+    function check(name, method, body) {
+        if (name === null || (name === 'initialize' && (method === 'GET' || method === 'POST')) ||
+            (method === 'POST' && name === estimateReward))
             return '';
-        const name = url.slice(api.length).split(/[?#]/)[0];
-        if (!known.includes(name)) {
-            stop(`结算页调用了不认识的接口 ${name}`);
-            return state.reason;
-        }
-        if (name === 'order-preview' && state.status !== 'unsafe' && !state.submitted)
-            Object.assign(state, { status: 'loading', order: null });
-        if (name !== 'confirm-order')
+        if (method === 'POST' && previews.includes(name)) {
+            if (state.status !== 'unsafe' && !state.submitted)
+                Object.assign(state, { status: 'loading', order: null, freeCheckout: false });
             return '';
-        const problem = confirmProblem(body);
-        if (problem) {
-            stop(problem);
-            return problem;
         }
-        state.submitted = true;
-        state.status = 'confirming';
-        return '';
+        if (name === 'confirm-order' && method === 'POST') {
+            const problem = confirmProblem(body);
+            if (problem) {
+                stop(problem);
+                return problem;
+            }
+            window.sessionStorage?.setItem('starrryCheckoutSubmitted', '1');
+            state.submitted = true;
+            state.status = 'confirming';
+            return '';
+        }
+        const request = `${method} /v2/purchase/${name}`;
+        if (requests.size < 24)
+            requests.add(request.slice(0, 200));
+        if (readMethods.includes(method) && name !== 'confirm-order')
+            return '';
+        stop(name.startsWith('address/') ? billingMessage : `结算页调用了不认识的写入接口 ${request}`);
+        return state.reason;
     }
 
-    const urls = new WeakMap();
+    function purchasePath(url) {
+        return url.startsWith(api) ? url.slice(api.length).split(/[?#]/)[0] : null;
+    }
+
+    function responseHandler(name, method) {
+        if (name === 'initialize' && (method === 'GET' || method === 'POST'))
+            return initialized;
+        if (method !== 'POST')
+            return null;
+        if (previews.includes(name)) {
+            const sequence = ++previewSequence;
+            return (status, data) => previewed(status, data, sequence);
+        }
+        return name === 'confirm-order' ? confirmed : null;
+    }
+
+    const requestsByXhr = new WeakMap();
     const open = XMLHttpRequest.prototype.open;
     const send = XMLHttpRequest.prototype.send;
     XMLHttpRequest.prototype.open = function (method, url, ...rest) {
-        urls.set(this, new URL(url, location.href).href);
-        return open.call(this, method, url, ...rest);
+        const result = open.call(this, method, url, ...rest);
+        requestsByXhr.set(this, { name: purchasePath(new URL(url, location.href).href), method: String(method).toUpperCase() });
+        return result;
     };
     XMLHttpRequest.prototype.send = function (body) {
-        const url = urls.get(this) ?? '';
-        const problem = check(url, body);
+        const { name, method } = requestsByXhr.get(this) ?? { name: null };
+        const problem = check(name, method, body);
         if (problem)
             throw new Error('Starrry stopped an unverified checkout: ' + problem);
-        const read = handler => this.addEventListener('loadend', () => {
-            let data = null;
-            try { data = this.responseType === 'json' ? this.response : JSON.parse(this.responseText); } catch { }
-            handler(this.status, data);
-        }, { once: true });
-        if (url === api + 'order-preview')
-            read(previewed);
-        else if (url === api + 'confirm-order')
-            read(confirmed);
+        const handler = responseHandler(name, method);
+        if (handler)
+            this.addEventListener('loadend', () => {
+                let data = null;
+                try { data = this.responseType === 'json' ? this.response : JSON.parse(this.responseText); } catch { }
+                handler(this.status, data);
+            }, { once: true });
         return send.call(this, body);
     };
     const originalFetch = window.fetch;
     window.fetch = async function (input, init) {
-        const url = new URL(input instanceof Request ? input.url : String(input), location.href).href;
-        const body = init?.body ?? (input instanceof Request && url.startsWith(api) ? await input.clone().text() : undefined);
-        const problem = check(url, body);
+        const isRequest = input instanceof Request;
+        const name = purchasePath(new URL(isRequest ? input.url : String(input), location.href).href);
+        const method = String(init?.method ?? (isRequest ? input.method : 'GET')).toUpperCase();
+        let body = init?.body;
+        if (name === 'confirm-order' && method === 'POST' && body == null && isRequest)
+            body = await input.clone().text();
+        const problem = check(name, method, body);
         if (problem)
             throw new TypeError('Starrry stopped an unverified checkout: ' + problem);
+        const handler = responseHandler(name, method);
         const response = await originalFetch.call(this, input, init);
-        if (url === api + 'order-preview' || url === api + 'confirm-order') {
+        if (handler) {
             let data = null;
             try { data = await response.clone().json(); } catch { }
-            (url === api + 'order-preview' ? previewed : confirmed)(response.status, data);
+            handler(response.status, data);
         }
         return response;
     };
 
     const shown = element => element.getClientRects().length > 0 &&
         element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-    const text = element => (element?.innerText ?? element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const normalize = value => value.replace(/\s+/g, ' ').trim();
+    const text = element => normalize(element?.innerText ?? element?.textContent ?? '');
+    const SECURITY = /security check|verify you are human|confirm you are human|安全检查|人机验证/i;
+    const BILLING_REQUIRED = /(?:enter|add|provide|confirm) (?:your )?(?:billing (?:address|location)|postal code)|填写账单地址|请输入邮政编码/i;
+    const BILLING_FIELD = /billing[-_ ](?:address|location)|(?:postal|zip)[-_ ]?code|street address|账单地址|邮政编码/i;
+    const ZERO_PRICE = /^(?:(?:[A-Z]{1,3}\s*)?\p{Sc}|[A-Z]{3})\s*0(?:[.,]0+)?$|^0(?:[.,]0+)?\s*(?:\p{Sc}|[A-Z]{3})$/u;
     const AGREEMENT = /terms|eula|end user licen[cs]e|licen[cs]e agreement|privacy|refund policy|条款|协议|许可|隐私/i;
     const NOT_AGREEMENT = /marketing|newsletter|e-?mail|offers|promotion|subscribe|save|remember|payment|card|wallet|reward|营销|订阅|保存|记住|支付|奖励|余额/i;
     const PAYING = /\bpay\b|place order|buy now|purchase|付款|支付|购买|下单/i;
@@ -174,24 +229,34 @@
     const isChecked = field => field.tagName === 'INPUT' ? field.checked : field.getAttribute('aria-checked') === 'true';
 
     function step() {
-        if (state.status === 'ready' && !state.clicked) {
-            const root = document.getElementById('purchase-app-root');
-            const captcha = Array.from(document.querySelectorAll('iframe')).find(frame => shown(frame) &&
-                frame.getBoundingClientRect().width > 40 && /captcha|talon|arkose/i.test(`${frame.src} ${frame.title}`));
-            if (captcha)
-                stop('需要人机验证');
-            else if (root && location.hash.startsWith('#/free-checkout'))
+        const root = document.getElementById('purchase-app-root');
+        const challenge = state.status !== 'unsafe' && state.status !== 'done' && !state.submitted && (
+            SECURITY.test(text(document.body)) || Array.from(document.querySelectorAll('iframe')).some(frame =>
+                shown(frame) && frame.getBoundingClientRect().width > 40 && /captcha|talon|arkose|challenge/i.test(frame.src + ' ' + frame.title)));
+        if (challenge) {
+            state.readySince = Date.now();
+        } else if (!state.submitted && state.status !== 'unsafe' && BILLING_REQUIRED.test(text(root))) {
+            stop(billingMessage);
+        } else if (state.status === 'ready' && !state.clicked) {
+            if (root && /^#\/free-checkout(?:[/?]|$)/.test(location.hash))
                 press(root);
             else if (Date.now() - state.readySince > 30000)
                 stop('结算页没有进入免费结算');
         }
-        else if (state.clicked && state.status !== 'unsafe' && state.status !== 'done') {
-            const challenge = Array.from(document.querySelectorAll('iframe')).find(frame => shown(frame) &&
-                frame.getBoundingClientRect().width > 40 && /captcha|talon|arkose/i.test(`${frame.src} ${frame.title}`));
-            if (challenge && !state.submitted)
-                stop('需要人机验证');
-        }
-        return { status: state.status, reason: state.reason, submitted: state.submitted, confirm: state.confirm, ticked: state.ticked };
+        const observedRequests = [...requests];
+        requests.clear();
+        return { status: state.status, reason: state.reason, submitted: state.submitted, confirm: state.confirm, challenge, requests: observedRequests };
+    }
+
+    function showsFreeOrder(root) {
+        const title = normalize(state.offerTitle ?? '');
+        if (!title)
+            return false;
+        return Array.from(root.querySelectorAll('span, p, div, h1, h2, h3')).some(element => {
+            const price = element.nextElementSibling;
+            return !element.childElementCount && text(element) === title && shown(element) &&
+                price && ZERO_PRICE.test(text(price)) && shown(price);
+        });
     }
 
     // Every visible control has to be known: required agreements are ticked, anything else stops the checkout.
@@ -202,6 +267,9 @@
         for (const field of controls) {
             const box = field.tagName === 'INPUT' ? field.type === 'checkbox' : field.getAttribute('role') === 'checkbox';
             const name = label(field).slice(0, 80);
+            if (!box && (BILLING_FIELD.test(name) || BILLING_FIELD.test(field.getAttribute('data-test-id') ?? '') ||
+                /(?:^|\s)(?:billing|postal-code|street-address|address-line[123])(?:\s|$)/i.test(field.autocomplete ?? '')))
+                return stop(billingMessage);
             if (!box)
                 return stop(`结算页有不认识的输入项「${name || field.tagName.toLowerCase()}」`);
             if (!AGREEMENT.test(name) || NOT_AGREEMENT.test(name))
@@ -210,7 +278,6 @@
                 field.click();
                 if (!isChecked(field))
                     return stop(`没能勾选「${name}」`);
-                state.ticked.push(name);
             }
         }
         const buttons = Array.from(root.querySelectorAll('button')).filter(shown);
@@ -221,6 +288,11 @@
         if (add.length !== 1 || add[0].disabled) {
             if (Date.now() - state.readySince > 30000)
                 stop('结算页没有可以按的「Add to library」按钮');
+            return;
+        }
+        if (!showsFreeOrder(root)) {
+            if (Date.now() - state.readySince > 30000)
+                stop('结算页没有显示可核对的商品和 0 元价格');
             return;
         }
         state.clicked = true;
