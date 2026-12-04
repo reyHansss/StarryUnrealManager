@@ -93,15 +93,20 @@ public sealed partial class FabPage
             var descriptor = await FabService.GetManifestDescriptorAsync(asset, version, token);
             FabDownloadStatus.Text = "正在下载并校验 Fab 清单与分块…";
             var downloadTimer = Stopwatch.StartNew();
-            var progress = new Progress<FabDownloadProgress>(value =>
+            var monitor = new FabDownloadMonitor();
+            var timer = DispatcherQueue.CreateTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(250);
+            timer.Tick += (_, _) =>
             {
-                if (_fabOperation != operation || operation!.IsCancellationRequested) return;
+                if (_fabOperation != operation || operation!.IsCancellationRequested || monitor.TotalBytes == 0) return;
                 FabDownloadProgressBar.IsIndeterminate = false;
-                FabDownloadProgressBar.Value = value.Total == 0 ? 0 : (double)value.Completed / value.Total * 100;
-                var speed = value.ReceivedBytes / Math.Max(downloadTimer.Elapsed.TotalSeconds, 0.001) / 1048576.0;
-                FabDownloadStatus.Text = $"{FabDownloadProgressBar.Value:F1}% · {value.Completed / 1048576.0:F1} / {value.Total / 1048576.0:F1} MiB · 平均下载 {speed:F1} MiB/s\n{value.File}";
-            });
-            _fabResult = await new FabAssetDownloader().DownloadAsync(descriptor, folder, asset.Title, progress, token);
+                FabDownloadProgressBar.Value = (double)monitor.WrittenBytes / monitor.TotalBytes * 100;
+                var speed = monitor.ReceivedBytes / Math.Max(downloadTimer.Elapsed.TotalSeconds, 0.001) / 1048576.0;
+                FabDownloadStatus.Text = $"{FabDownloadProgressBar.Value:F1}% · 文件 {monitor.FilesDone}/{monitor.FileCount} · 平均下载 {speed:F1} MiB/s";
+            };
+            timer.Start();
+            try { _fabResult = await new FabAssetDownloader().DownloadAsync(descriptor, folder, asset.Title, version.ArtifactId, monitor, token); }
+            finally { timer.Stop(); }
             FabDownloadProgressBar.IsIndeterminate = false;
             FabDownloadProgressBar.Value = 100;
             FabDownloadStatus.Text = $"下载完成，文件校验通过。\n{_fabResult}";

@@ -7,6 +7,19 @@ internal sealed class FabFailure(string message, bool expired = false) : Excepti
     public bool Expired { get; } = expired;
 }
 
+internal static class FabSize
+{
+    private static readonly string[] Units = ["B", "KB", "MB", "GB", "TB"];
+
+    internal static string Format(double bytes)
+    {
+        var unit = 0;
+        for (; bytes >= 1024 && unit < Units.Length - 1; unit++)
+            bytes /= 1024;
+        return bytes.ToString(unit == 0 ? "F0" : "F1", System.Globalization.CultureInfo.InvariantCulture) + " " + Units[unit];
+    }
+}
+
 internal sealed record FabAuthTokens(
     string AccessToken,
     string RefreshToken,

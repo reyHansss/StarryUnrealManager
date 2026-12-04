@@ -234,14 +234,22 @@ internal sealed record FabBuildPatch(int Version, FabChunk[] Chunks, FabFile[] F
 
     internal static byte[] DecodeChunk(byte[] bytes, FabChunk expected, CancellationToken token)
     {
-        try { return ReadChunk(bytes, expected, token); }
+        var output = new byte[expected.Window];
+        DecodeChunk(bytes, bytes.Length, expected, output, token);
+        return output;
+    }
+
+    // Decodes into a caller-owned buffer, so the downloader reuses pooled memory for every chunk.
+    internal static void DecodeChunk(byte[] bytes, int length, FabChunk expected, byte[] output, CancellationToken token)
+    {
+        try { ReadChunk(bytes, length, expected, output, token); }
         catch (OverflowException) { throw new FabFailure("Fab 分块头包含超出范围的尺寸。"); }
     }
 
-    private static byte[] ReadChunk(byte[] bytes, FabChunk expected, CancellationToken token)
+    private static void ReadChunk(byte[] bytes, int length, FabChunk expected, byte[] output, CancellationToken token)
     {
-        var reader = new Reader(bytes);
-        Require(bytes.LongLength == expected.Size && reader.U32() == 0xb1fe3aa2);
+        var reader = new Reader(bytes, 0, length);
+        Require(length == expected.Size && output.Length >= expected.Window && reader.U32() == 0xb1fe3aa2);
         var version = reader.Int();
         Require(version is >= 1 and <= 3);
         var header = reader.Int();
@@ -253,40 +261,46 @@ internal sealed record FabBuildPatch(int Version, FabChunk[] Chunks, FabFile[] F
         var hashType = version >= 2 ? reader.U8() : 0;
         Require((hashType & ~3) == 0 && ((hashType & 2) == 0 || sha.Any(b => b != 0)));
         var unpackedSize = version >= 3 ? reader.Int() : expected.Window;
-        Require(unpackedSize == expected.Window && storedSize == bytes.Length - header);
+        Require(unpackedSize == expected.Window && storedSize == length - header);
         Require((flags & 1) == 0 || storedSize <= 64 * 1024 * 1024);
-        var payload = Unpack(reader.Bytes(storedSize), flags, unpackedSize, token);
-        CheckSha(payload, sha);
-        CheckSha(payload, expected.Sha);
-        return payload;
+        Unpack(bytes, header, storedSize, flags, output, unpackedSize, token);
+        CheckSha(output.AsSpan(0, unpackedSize), sha);
+        CheckSha(output.AsSpan(0, unpackedSize), expected.Sha);
     }
 
     private static byte[] Unpack(byte[] bytes, byte flags, int expected, CancellationToken token)
     {
-        Require((flags & ~1) == 0 && expected is >= 0 and <= MaxChunkBytes);
+        Require(expected is >= 0 and <= MaxChunkBytes);
+        var output = new byte[expected];
+        Unpack(bytes, 0, bytes.Length, flags, output, expected, token);
+        return output;
+    }
+
+    private static void Unpack(byte[] bytes, int offset, int count, byte flags, byte[] output, int expected, CancellationToken token)
+    {
+        Require((flags & ~1) == 0 && expected is >= 0 and <= MaxChunkBytes && output.Length >= expected);
         if (flags == 0)
         {
-            Require(bytes.Length == expected);
-            return bytes;
+            Require(count == expected);
+            Buffer.BlockCopy(bytes, offset, output, 0, count);
+            return;
         }
-        using var input = new MemoryStream(bytes, writable: false);
-        var zlib = bytes.Length >= 2 && (bytes[0] & 15) == 8 && ((bytes[0] << 8) + bytes[1]) % 31 == 0;
+        using var input = new MemoryStream(bytes, offset, count, writable: false);
+        var zlib = count >= 2 && (bytes[offset] & 15) == 8 && ((bytes[offset] << 8) + bytes[offset + 1]) % 31 == 0;
         using Stream inflater = zlib ? new ZLibStream(input, CompressionMode.Decompress) : new DeflateStream(input, CompressionMode.Decompress);
-        var output = new byte[expected];
-        var offset = 0;
+        var position = 0;
         try
         {
-            while (offset < output.Length)
+            while (position < expected)
             {
                 token.ThrowIfCancellationRequested();
-                var read = inflater.Read(output, offset, Math.Min(65536, output.Length - offset));
+                var read = inflater.Read(output, position, expected - position);
                 Require(read > 0);
-                offset += read;
+                position += read;
             }
             Require(inflater.ReadByte() == -1);
         }
         catch (InvalidDataException) { throw new FabFailure("Fab 压缩数据损坏，无法完成校验。"); }
-        return output;
     }
 
     internal static void CheckSha(ReadOnlySpan<byte> bytes, byte[] expected)

@@ -22,12 +22,7 @@ internal sealed class FabOAuthClient
 
     internal FabOAuthClient(HttpClient? client = null)
     {
-        _client = client ?? new HttpClient(new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            ConnectTimeout = TimeSpan.FromSeconds(15)
-        }) { Timeout = Timeout.InfiniteTimeSpan };
+        _client = client ?? FabHttp.Client;
     }
 
     internal static FabLoginRequest CreateLoginRequest()

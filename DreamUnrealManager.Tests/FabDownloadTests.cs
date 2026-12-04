@@ -38,14 +38,15 @@ public sealed class FabDownloadTests
         try
         {
             var downloader = new FabAssetDownloader(client);
-            var result = await downloader.DownloadAsync(Descriptor, folder, "Synthetic", null, default);
+            var result = await downloader.DownloadAsync(Descriptor, folder, "Synthetic", "Artifact", new FabDownloadMonitor(), default);
+            Assert.Equal(Path.Combine(folder, "Synthetic (Artifact)"), result);
             Assert.Equal(FileBytes, await File.ReadAllBytesAsync(Path.Combine(result, FileName)));
             Assert.Single(Directory.GetDirectories(folder));
             Assert.Equal(2, calls.Count);
             Assert.Equal("?signature=test", calls[1].Query);
             Assert.Contains(binary ? "/ChunksV4/" : "/ChunksV3/", calls[1].AbsolutePath);
-            var second = await downloader.DownloadAsync(Descriptor, folder, "Synthetic", null, default);
-            Assert.NotEqual(result, second);
+            var second = await downloader.DownloadAsync(Descriptor, folder, "Synthetic", "Artifact", new FabDownloadMonitor(), default);
+            Assert.Equal(Path.Combine(folder, "Synthetic (Artifact) 2"), second);
             Assert.Equal(FileBytes, await File.ReadAllBytesAsync(Path.Combine(result, FileName)));
         }
         finally { Directory.Delete(folder, true); }
@@ -58,15 +59,19 @@ public sealed class FabDownloadTests
     {
         var chunk = MakeChunk(false);
         var manifest = JsonManifest(chunk.Length, badFileHash: !cancel);
-        using var client = new HttpClient(new Handler(request => Response(request.RequestUri!.AbsolutePath.EndsWith(".manifest") ? manifest : chunk)));
         using var cancellation = new CancellationTokenSource();
+        using var client = new HttpClient(new Handler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith(".manifest")) return Response(manifest);
+            if (cancel) cancellation.Cancel();
+            return Response(chunk);
+        }));
         var folder = TempFolder();
         var existing = Path.Combine(folder, "existing.txt");
         await File.WriteAllTextAsync(existing, "keep");
         try
         {
-            var task = new FabAssetDownloader(client).DownloadAsync(Descriptor, folder, "test",
-                new CallbackProgress(_ => { if (cancel) cancellation.Cancel(); }), cancellation.Token);
+            var task = new FabAssetDownloader(client).DownloadAsync(Descriptor, folder, "test", "a", new FabDownloadMonitor(), cancellation.Token);
             if (cancel) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
             else await Assert.ThrowsAsync<FabFailure>(() => task);
             Assert.Empty(Directory.GetDirectories(folder));
@@ -77,7 +82,7 @@ public sealed class FabDownloadTests
     }
 
     [Fact]
-    public async Task PrefetchesSixChunksAndDownloadsReusedChunksOnlyOnce()
+    public async Task DownloadsChunksInParallelAndReusedChunksOnlyOnce()
     {
         var chunks = Enumerable.Range(1, 12).Select(index => MakeChunk(true, (uint)index)).ToArray();
         var manifest = MultiChunkManifest(chunks);
@@ -93,7 +98,7 @@ public sealed class FabDownloadTests
             {
                 requests[guid] = requests.GetValueOrDefault(guid) + 1;
                 peak = Math.Max(peak, ++active);
-                if (active == 6) firstBatch.TrySetResult();
+                if (active == 8) firstBatch.TrySetResult();
             }
             try
             {
@@ -103,17 +108,17 @@ public sealed class FabDownloadTests
             finally { lock (requests) active--; }
         }));
         var folder = TempFolder();
-        FabDownloadProgress? lastProgress = null;
+        var monitor = new FabDownloadMonitor();
         try
         {
-            var result = await new FabAssetDownloader(client).DownloadAsync(Descriptor, folder, "parallel",
-                new CallbackProgress(value => lastProgress = value), default);
-            Assert.Equal(6, peak);
+            var result = await new FabAssetDownloader(client, concurrency: 8).DownloadAsync(Descriptor, folder, "parallel", "a", monitor, default);
+            Assert.Equal(8, peak);
             Assert.Equal(0, active);
             Assert.Equal(chunks.Length, requests.Count);
             Assert.All(requests.Values, count => Assert.Equal(1, count));
-            Assert.Equal(chunks.Sum(chunk => (long)chunk.Length), lastProgress!.ReceivedBytes);
-            Assert.Equal(lastProgress.Total, lastProgress.Completed);
+            Assert.Equal(chunks.Sum(chunk => (long)chunk.Length), monitor.ReceivedBytes);
+            Assert.Equal(monitor.TotalBytes, monitor.WrittenBytes);
+            Assert.Equal(13, monitor.FilesDone);
             Assert.Equal(13, Directory.GetFiles(Path.Combine(result, "Content")).Length);
             foreach (var path in Directory.GetFiles(Path.Combine(result, "Content")))
                 Assert.Equal(FileBytes, await File.ReadAllBytesAsync(path));
@@ -125,7 +130,7 @@ public sealed class FabDownloadTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CancellationAndFailedFileHashDrainPrefetchBeforeDeletingStaging(bool cancel)
+    public async Task CancellationAndFailedFileHashDrainWorkersBeforeDeletingStaging(bool cancel)
     {
         var chunks = Enumerable.Range(1, 8).Select(index => MakeChunk(true, (uint)index)).ToArray();
         var manifest = MultiChunkManifest(chunks, badFirstFileHash: !cancel);
@@ -156,12 +161,12 @@ public sealed class FabDownloadTests
         await File.WriteAllTextAsync(marker, "keep");
         try
         {
-            var task = new FabAssetDownloader(client).DownloadAsync(Descriptor, folder, "parallel",
-                new CallbackProgress(_ => { if (cancel) cancellation.Cancel(); }), cancellation.Token);
+            var task = new FabAssetDownloader(client, concurrency: 6).DownloadAsync(Descriptor, folder, "parallel", "a",
+                new FabDownloadMonitor(), cancellation.Token);
             if (cancel) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
             else await Assert.ThrowsAsync<FabFailure>(() => task);
             Assert.Equal(0, active);
-            Assert.InRange(started, 6, 7);
+            Assert.Equal(6, started);
             Assert.Empty(Directory.GetDirectories(folder));
             Assert.Equal("keep", await File.ReadAllTextAsync(marker));
         }
@@ -169,10 +174,10 @@ public sealed class FabDownloadTests
     }
 
     [Fact]
-    public async Task LargeDeclaredChunksReducePrefetchInsteadOfStartingSixLargeBuffers()
+    public async Task MemoryBudgetLimitsLargeDeclaredChunks()
     {
         var manifest = MultiChunkManifest(Enumerable.Range(1, 3).Select(index => MakeChunk(true, (uint)index)).ToArray(),
-            declaredChunkSize: 80 * 1024 * 1024);
+            declaredChunkSize: 1536 * 1024);
         var requests = 0;
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
         using var client = new HttpClient(new AsyncHandler(async (request, token) =>
@@ -185,10 +190,29 @@ public sealed class FabDownloadTests
         var folder = TempFolder();
         try
         {
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                new FabAssetDownloader(client).DownloadAsync(Descriptor, folder, "large", null, cancellation.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new FabAssetDownloader(client, memoryBudget: 3 * 1024 * 1024)
+                .DownloadAsync(Descriptor, folder, "large", "a", new FabDownloadMonitor(), cancellation.Token));
             Assert.Equal(1, requests);
             Assert.Empty(Directory.GetDirectories(folder));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public async Task RetriesAFailedChunkWithBackoffInsteadOfFailingTheDownload()
+    {
+        var chunk = MakeChunk(true);
+        var manifest = JsonManifest(chunk.Length);
+        var chunkRequests = 0;
+        using var client = new HttpClient(new Handler(request =>
+            request.RequestUri!.AbsolutePath.EndsWith(".manifest") ? Response(manifest)
+            : Interlocked.Increment(ref chunkRequests) <= 2 ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : Response(chunk)));
+        var folder = TempFolder();
+        try
+        {
+            var result = await new FabAssetDownloader(client).DownloadAsync(Descriptor, folder, "retry", "a", new FabDownloadMonitor(), default);
+            Assert.Equal(FileBytes, await File.ReadAllBytesAsync(Path.Combine(result, FileName)));
+            Assert.Equal(3, chunkRequests);
         }
         finally { Directory.Delete(folder, true); }
     }
@@ -269,7 +293,7 @@ public sealed class FabDownloadTests
     }
 
     [Fact]
-    public async Task RetriesCdnAfterInvalidManifestAndChunkWithoutExposingSignedUrls()
+    public async Task SwitchesCdnAfterInvalidManifestAndChunkWithoutExposingSignedUrls()
     {
         var chunk = MakeChunk(true);
         var manifest = JsonManifest(chunk.Length);
@@ -278,16 +302,17 @@ public sealed class FabDownloadTests
         var requests = new List<Uri>();
         using var client = new HttpClient(new Handler(request =>
         {
-            requests.Add(request.RequestUri!);
+            lock (requests) requests.Add(request.RequestUri!);
             return Response(request.RequestUri!.Host == Candidate.BaseUrl.Host ? new byte[] { 0 } : request.RequestUri.AbsolutePath.EndsWith(".manifest") ? manifest : chunk);
         }));
         var folder = TempFolder();
         try
         {
-            var result = await new FabAssetDownloader(client).DownloadAsync(new([Candidate, second], "", ""), folder, "test", null, default);
+            var result = await new FabAssetDownloader(client).DownloadAsync(new([Candidate, second], "", ""), folder, "test", "a", new FabDownloadMonitor(), default);
             Assert.Equal(FileBytes, await File.ReadAllBytesAsync(Path.Combine(result, FileName)));
-            Assert.Equal(4, requests.Count);
+            Assert.InRange(requests.Count, 3, 4);
             Assert.Equal("?signature=second", requests[^1].Query);
+            Assert.All(requests, uri => Assert.Equal(uri.Host == Candidate.BaseUrl.Host ? "?signature=test" : "?signature=second", uri.Query));
         }
         finally { Directory.Delete(folder, true); }
     }
@@ -497,9 +522,5 @@ public sealed class FabDownloadTests
     private sealed class AsyncHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> response) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => response(request, cancellationToken);
-    }
-    private sealed class CallbackProgress(Action<FabDownloadProgress> callback) : IProgress<FabDownloadProgress>
-    {
-        public void Report(FabDownloadProgress value) => callback(value);
     }
 }

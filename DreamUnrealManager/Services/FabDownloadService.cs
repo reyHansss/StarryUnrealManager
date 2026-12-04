@@ -21,12 +21,7 @@ internal sealed class FabDownloadService
     {
         _session = session;
         _oauth = oauth ?? new FabOAuthClient(client);
-        _client = client ?? new HttpClient(new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            ConnectTimeout = TimeSpan.FromSeconds(15)
-        }) { Timeout = Timeout.InfiniteTimeSpan };
+        _client = client ?? FabHttp.Client;
         _fabOrigin = fabOrigin ?? new Uri(FabOrigin);
     }
 
