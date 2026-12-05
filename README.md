@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 8" />
   <img src="https://img.shields.io/badge/WinUI-3-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="WinUI 3" />
   <img src="https://img.shields.io/badge/Windows-10%2F11-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-2.0.0-22C55E?style=for-the-badge" alt="Version 2.0.0" />
+  <img src="https://img.shields.io/badge/Version-2.0.1-22C55E?style=for-the-badge" alt="Version 2.0.1" />
 </p>
 
 <p align="center">
@@ -85,9 +85,9 @@ Starry Unreal Manager v2.0.0 实际运行截图，使用匿名样例配置。
 
 ### 从 v1.x 升级
 
-请从 [GitHub Releases](https://github.com/reyHansss/StarryUnrealManager/releases) 手动下载 v2 的 `StarryUnrealManager-v2.0.0-win-x64-Setup.exe`。已有安装版可以使用原安装目录运行安装包。免安装版请将 `StarryUnrealManager-v2.0.0-win-x64.zip` 解压到新目录，再运行 `StarryUnrealManager.exe`。
+请从 [GitHub Releases](https://github.com/reyHansss/StarryUnrealManager/releases) 手动下载 v2 的 `StarryUnrealManager-v2.0.1-win-x64-Setup.exe`。已有安装版可以使用原安装目录运行安装包。免安装版请将 `StarryUnrealManager-v2.0.1-win-x64.zip` 解压到新目录，再运行 `StarryUnrealManager.exe`。
 
-v2 从新配置开始。主题和其他设置恢复默认，项目和引擎需重新添加，Fab 需重新登录。Fab 网页数据保存在 `%LOCALAPPDATA%\StarryUnrealManager\WebView2`。旧配置和旧 WebView2 目录仍留在原处。v1.x 到 v2.0.0 使用上述手动步骤。
+v2 从新配置开始。主题和其他设置恢复默认，项目和引擎需重新添加，Fab 需重新登录。Fab 网页数据保存在 `%LOCALAPPDATA%\StarryUnrealManager\WebView2`。旧配置和旧 WebView2 目录仍留在原处。从 v1.x 升级到 v2 使用上述手动步骤。
 
 ### 环境要求
 
@@ -149,20 +149,20 @@ git tag -a v2.0.1 -m "Starry Unreal Manager v2.0.1"
 git push origin v2.0.1
 ```
 
-v2.0.0 的版本号已在改名提交中更新，正式发布时直接在该提交打标签。如果标签推送后没有自动运行，在同一标签上运行以下命令。
+如果标签推送后没有自动运行，在同一标签上运行以下命令。
 
 ```powershell
-gh workflow run release.yml --repo reyHansss/StarryUnrealManager --ref v2.0.0 -f version=2.0.0
+gh workflow run release.yml --repo reyHansss/StarryUnrealManager --ref v2.0.1 -f version=2.0.1
 ```
 
 ### 标签推送后发生了什么
 
-1. 从标签解析版本号（`v2.0.0` → `2.0.0`），并以 `-p:Version` 注入构建，
+1. 从标签解析版本号（`v2.0.1` → `2.0.1`），并以 `-p:Version` 注入构建，
    保证程序内的版本检查与 Release 标签一致。
 2. `dotnet publish -c Release -r win-x64`，self-contained + ReadyToRun。
 3. 产出两份分发物并各自生成 `.sha256` 校验和：
-   - `StarryUnrealManager-v2.0.0-win-x64.zip` —— 免安装版，解压即用
-   - `StarryUnrealManager-v2.0.0-win-x64-Setup.exe` —— 安装包，由
+   - `StarryUnrealManager-v2.0.1-win-x64.zip` —— 免安装版，解压即用
+   - `StarryUnrealManager-v2.0.1-win-x64-Setup.exe` —— 安装包，由
      [`installer/StarryUnrealManager.iss`](installer/StarryUnrealManager.iss) 编译，
      默认按当前用户安装（无需 UAC），带开始菜单快捷方式与卸载程序，
      向导中可切换为所有用户安装
