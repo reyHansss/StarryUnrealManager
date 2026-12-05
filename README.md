@@ -50,7 +50,7 @@ Starry Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦�
 | --- | --- |
 | Main | 首页入口、版本检查、收藏项目快捷启动 |
 | Launcher | 项目列表管理、搜索筛选、收藏、引擎切换、生成 VS 工程文件、清理生成文件、查看日志与崩溃 |
-| Unreal Launcher | 引擎列表管理、自动检测、设置默认引擎、快速启动编辑器 |
+| Unreal Launcher | 引擎列表管理、自动检测、设置默认引擎、快速启动编辑器，卡片显示 UE 编辑器图标 |
 | 构建 | 批量打包插件，或选择引擎、Target 和模块，预览并执行 UBT 构建 |
 | Fab Compliance | 依据 Fab《Technical Review Checklist》自动 + 人工检查插件上架合规性，支持一键清理生成目录与导出报告 |
 | Unreal Horde | 服务状态控制、事件日志查看、注册表配置管理 |

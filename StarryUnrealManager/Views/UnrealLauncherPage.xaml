@@ -110,12 +110,14 @@
                                 </Grid.ColumnDefinitions>
 
                                 <!-- 引擎图标 -->
-                                <Border Grid.Column="0"
-                                        CornerRadius="6"
-                                        Width="80" Height="80"
-                                        VerticalAlignment="Center">
-                                    <Image Source="../Assets/UnrealIcon.png" />
-                                </Border>
+                                <Grid Grid.Column="0" Width="80" Height="80"
+                                      VerticalAlignment="Center"
+                                      Tag="{x:Bind EnginePath}" Loaded="EngineIcon_Loaded">
+                                    <FontIcon x:Name="EngineIconFallback" FontFamily="Segoe Fluent Icons"
+                                              Glyph="&#xF158;" FontSize="40"
+                                              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Image x:Name="EngineIcon" Width="64" Height="64" Stretch="Uniform" />
+                                </Grid>
 
                                 <!-- 中间信息块 -->
                                 <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">

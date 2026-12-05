@@ -1,6 +1,5 @@
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace StarryUnrealManager.Helpers;
 
@@ -17,51 +16,50 @@ public static class Win32DialogHelper
             isSaveDialog: false);
     }
 
-    public static string? PickFolder(IntPtr ownerHwnd, string description, string? initialPath = null)
+    public static string? PickFolder(IntPtr ownerHwnd, string? title = null, string? commitButtonText = null)
     {
-        IntPtr displayNamePtr = IntPtr.Zero;
-        IntPtr titlePtr = IntPtr.Zero;
-        IntPtr pidl = IntPtr.Zero;
+        const uint pickFolders = 0x00000020;
+        const uint forceFileSystem = 0x00000040;
+        const uint pathMustExist = 0x00000800;
+        const int cancelled = unchecked((int)0x800704C7);
+
+        var dialog = (IFileDialog)new FileOpenDialog();
         try
         {
-            displayNamePtr = Marshal.AllocHGlobal(260 * sizeof(char));
-            var emptyBuffer = new byte[260 * sizeof(char)];
-            Marshal.Copy(emptyBuffer, 0, displayNamePtr, emptyBuffer.Length);
-            titlePtr = Marshal.StringToHGlobalUni(description ?? string.Empty);
+            dialog.GetOptions(out var options);
+            dialog.SetOptions(options | pickFolders | forceFileSystem | pathMustExist);
+            if (!string.IsNullOrEmpty(title))
+                dialog.SetTitle(title);
+            if (!string.IsNullOrEmpty(commitButtonText))
+                dialog.SetOkButtonLabel(commitButtonText);
 
-            var browseInfo = new BROWSEINFO
-            {
-                hwndOwner = ownerHwnd,
-                pszDisplayName = displayNamePtr,
-                lpszTitle = titlePtr,
-                ulFlags = BIF_RETURNONLYFSDIRS | BIF_USENEWUI
-            };
-
-            pidl = SHBrowseForFolder(ref browseInfo);
-            if (pidl == IntPtr.Zero)
-            {
+            var result = dialog.Show(ownerHwnd);
+            if (result == cancelled)
                 return null;
-            }
+            Marshal.ThrowExceptionForHR(result);
 
-            var path = new StringBuilder(260);
-            return SHGetPathFromIDList(pidl, path) ? path.ToString() : null;
+            dialog.GetResult(out var item);
+            try
+            {
+                const uint fileSystemPath = 0x80058000;
+                item.GetDisplayName(fileSystemPath, out var path);
+                try
+                {
+                    return Marshal.PtrToStringUni(path);
+                }
+                finally
+                {
+                    Marshal.FreeCoTaskMem(path);
+                }
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(item);
+            }
         }
         finally
         {
-            if (pidl != IntPtr.Zero)
-            {
-                CoTaskMemFree(pidl);
-            }
-
-            if (displayNamePtr != IntPtr.Zero)
-            {
-                Marshal.FreeHGlobal(displayNamePtr);
-            }
-
-            if (titlePtr != IntPtr.Zero)
-            {
-                Marshal.FreeHGlobal(titlePtr);
-            }
+            Marshal.ReleaseComObject(dialog);
         }
     }
 
@@ -165,11 +163,6 @@ public static class Win32DialogHelper
     private const int OFN_EXPLORER = 0x00080000;
     private const int OFN_OVERWRITEPROMPT = 0x00000002;
 
-    private const uint BIF_RETURNONLYFSDIRS = 0x0001;
-    private const uint BIF_NEWDIALOGSTYLE = 0x0040;
-    private const uint BIF_EDITBOX = 0x0010;
-    private const uint BIF_USENEWUI = BIF_NEWDIALOGSTYLE | BIF_EDITBOX;
-
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct OPENFILENAME
     {
@@ -198,31 +191,46 @@ public static class Win32DialogHelper
         public int FlagsEx;
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct BROWSEINFO
-    {
-        public IntPtr hwndOwner;
-        public IntPtr pidlRoot;
-        public IntPtr pszDisplayName;
-        public IntPtr lpszTitle;
-        public uint ulFlags;
-        public IntPtr lpfn;
-        public IntPtr lParam;
-        public int iImage;
-    }
-
     [DllImport("comdlg32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool GetOpenFileName(ref OPENFILENAME lpofn);
 
     [DllImport("comdlg32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool GetSaveFileName(ref OPENFILENAME lpofn);
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr SHBrowseForFolder(ref BROWSEINFO lpbi);
+    [ComImport, Guid("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7")]
+    private class FileOpenDialog
+    {
+    }
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern bool SHGetPathFromIDList(IntPtr pidl, StringBuilder pszPath);
+    // Keep the native vtable order, including the unused slots preceding GetResult.
+    [ComImport, Guid("42F85136-DB7E-439C-85F1-E4075D135FC8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IFileDialog
+    {
+        [PreserveSig] int Show(IntPtr owner);
+        void SetFileTypes(uint count, IntPtr filters);
+        void SetFileTypeIndex(uint index);
+        void GetFileTypeIndex(out uint index);
+        void Advise(IntPtr events, out uint cookie);
+        void Unadvise(uint cookie);
+        void SetOptions(uint options);
+        void GetOptions(out uint options);
+        void SetDefaultFolder(IShellItem folder);
+        void SetFolder(IShellItem folder);
+        void GetFolder(out IShellItem folder);
+        void GetCurrentSelection(out IShellItem item);
+        void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string name);
+        void GetFileName(out IntPtr name);
+        void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string title);
+        void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string label);
+        void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string label);
+        void GetResult(out IShellItem item);
+    }
 
-    [DllImport("ole32.dll")]
-    private static extern void CoTaskMemFree(IntPtr pv);
+    [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItem
+    {
+        void BindToHandler(IntPtr bindContext, in Guid handler, in Guid iid, out IntPtr result);
+        void GetParent(out IShellItem parent);
+        void GetDisplayName(uint format, out IntPtr name);
+    }
 }

@@ -3,7 +3,6 @@ using StarryUnrealManager.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
-using Microsoft.Windows.Storage.Pickers;
 using Windows.Foundation;
 using Windows.Storage;
 
@@ -165,14 +164,15 @@ public sealed partial class FabPage : Page
         ClaimBadge.Margin = new Thickness(corner.X - 12, corner.Y + 4, 0, 0);
     }
 
-    private async void ChooseFolder_Click(object sender, RoutedEventArgs e)
+    private void ChooseFolder_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            var picker = new FolderPicker(App.MainWindow.AppWindow.Id) { CommitButtonText = "Fab_ChooseFolder".GetLocalized() };
-            if (await picker.PickSingleFolderAsync() is not { } folder || string.IsNullOrWhiteSpace(folder.Path))
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+            var folderPath = Win32DialogHelper.PickFolder(hwnd, commitButtonText: "Fab_ChooseFolder".GetLocalized());
+            if (string.IsNullOrWhiteSpace(folderPath))
                 return;
-            SettingsService.Set(SettingsService.FabDownloadDirectoryKey, folder.Path);
+            SettingsService.Set(SettingsService.FabDownloadDirectoryKey, folderPath);
         }
         catch (Exception ex)
         {

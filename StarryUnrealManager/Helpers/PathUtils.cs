@@ -5,6 +5,17 @@ namespace StarryUnrealManager.Helpers
 {
     public static class PathUtils
     {
+        public static string? FindUnrealEditorExecutable(string engineRootPath)
+        {
+            var binaries = Path.Combine(engineRootPath, "Engine", "Binaries", "Win64");
+            var ue5Editor = Path.Combine(binaries, "UnrealEditor.exe");
+            if (File.Exists(ue5Editor))
+                return ue5Editor;
+
+            var ue4Editor = Path.Combine(binaries, "UE4Editor.exe");
+            return File.Exists(ue4Editor) ? ue4Editor : null;
+        }
+
         /// <summary>
         /// 判断一个文件是否“确实已被删除”，而不是所在卷暂时不可用（离线/未挂载的移动硬盘、网络盘等）。
         /// 仅当路径所在的本地卷已就绪且文件不存在时才返回 true；卷离线或无法判断时返回 false，

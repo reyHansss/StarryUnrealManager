@@ -1,5 +1,6 @@
 ﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Diagnostics;
@@ -30,6 +31,49 @@ namespace StarryUnrealManager.Views
             UpdateEmptyState();
             ViewModel.Engines.CollectionChanged += (_, __) => UpdateEmptyState();
             ViewModel.PropertyChanged += (_, __) => UpdateEmptyState();
+        }
+
+        private async void EngineIcon_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Grid { Tag: string enginePath } slot || string.IsNullOrWhiteSpace(enginePath) ||
+                slot.FindName("EngineIcon") is not Image image ||
+                slot.FindName("EngineIconFallback") is not FontIcon fallback)
+                return;
+
+            try
+            {
+                var png = await Task.Run(() =>
+                {
+                    var exePath = PathUtils.FindUnrealEditorExecutable(enginePath);
+                    if (exePath is null)
+                        return null;
+
+                    using var icon = System.Drawing.Icon.ExtractIcon(exePath, 0, 80);
+                    if (icon is null)
+                        return null;
+
+                    using var bitmap = icon.ToBitmap();
+                    using var encoded = new MemoryStream();
+                    bitmap.Save(encoded, System.Drawing.Imaging.ImageFormat.Png);
+                    return encoded.ToArray();
+                });
+                if (png is null || !slot.IsLoaded || !Equals(slot.Tag, enginePath))
+                    return;
+
+                using var data = new MemoryStream(png);
+                using var stream = data.AsRandomAccessStream();
+                var source = new BitmapImage();
+                await source.SetSourceAsync(stream);
+                if (slot.IsLoaded && Equals(slot.Tag, enginePath))
+                {
+                    image.Source = source;
+                    fallback.Visibility = Visibility.Collapsed;
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogService.Warn($"加载引擎图标失败：{ex.Message}", "UnrealLauncher");
+            }
         }
 
         private void UpdateEmptyState()

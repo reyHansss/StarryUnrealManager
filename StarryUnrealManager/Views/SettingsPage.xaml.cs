@@ -276,13 +276,11 @@ namespace StarryUnrealManager.Views
             FabDownloadFolderButton.IsEnabled = false;
             try
             {
-                var picker = new FolderPicker(App.MainWindow.AppWindow.Id)
+                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+                var folderPath = Win32DialogHelper.PickFolder(hwnd, commitButtonText: "Fab_ChooseFolder".GetLocalized());
+                if (!string.IsNullOrWhiteSpace(folderPath))
                 {
-                    CommitButtonText = "Fab_ChooseFolder".GetLocalized()
-                };
-                if (await picker.PickSingleFolderAsync() is { } folder && !string.IsNullOrWhiteSpace(folder.Path))
-                {
-                    SettingsService.Set(SettingsService.FabDownloadDirectoryKey, folder.Path);
+                    SettingsService.Set(SettingsService.FabDownloadDirectoryKey, folderPath);
                     UpdateFabDownloadFolder();
                 }
             }
