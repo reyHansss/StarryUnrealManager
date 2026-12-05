@@ -26,6 +26,7 @@
 ## 目录
 
 - [项目简介](#项目简介)
+- [来源](#来源)
 - [功能概览](#功能概览)
 - [Fab](#fab)
 - [Gallery](#gallery)
@@ -43,6 +44,10 @@ Starry Unreal Manager 是一个桌面端 Unreal Engine 管理器，当前聚焦�
 - 可视化执行插件打包和引擎模块构建
 - 管理 Unreal Horde 服务、日志与注册表配置
 - 统一 IDE、主题、透明度等开发体验设置
+
+## 来源
+
+本项目最初 fork 自 [TypeDreamMoon/DreamUnrealManager](https://github.com/TypeDreamMoon/DreamUnrealManager)。感谢原作者。原项目未声明许可证，原项目代码的权利归原作者所有。[MIT 许可证](LICENSE)仅适用于本仓库在原项目基础上的改动。
 
 ## 功能概览
 
