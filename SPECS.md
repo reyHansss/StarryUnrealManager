@@ -2,7 +2,7 @@
 
 ## 资产库
 
-Fab 页有「资产库」和「网页」两个视图，在顶栏右侧切换；窗口窄时只显示图标。
+Fab 页有「资产库」和「网页」两个视图，在顶栏右侧切换；窗口窄时只显示图标。可见网页和后台会话共用 `%LOCALAPPDATA%\StarryUnrealManager\WebView2`。
 
 进入 Fab 页时，应用在后台用和网页视图相同的 WebView2 环境与配置文件打开 Epic 的授权跳转页。网页里已登录 Epic 时直接取得授权码，换成下载令牌并显示资产库，不需要点击。没登录时，工具条右端和空的资产库显示 **登录**：网页视图打开 Epic 官方登录页，登录完成后自动回到资产库，并在后台用同一个 Epic 会话登录 Fab 网页。下载令牌只保存在内存；令牌请求沿用 `fab-chrome-extension-main` 的客户端和流程，访问令牌与刷新令牌长度上限为 16 KiB，错误里只显示字段名和长度。
 
@@ -56,7 +56,7 @@ msbuild .\StarryUnrealManager\StarryUnrealManager.csproj -restore -t:Publish `
   "-p:Configuration=Debug;Platform=x64;RuntimeIdentifier=win-x64;SelfContained=true;WindowsAppSDKSelfContained=true"
 ```
 
-界面截图使用自包含 Debug x64 包。在上面的 MSBuild 参数中追加 `StarryFixture=true`，并在启动前把 `STARRYUNREALMANAGER_FIXTURE_PROFILE` 设为专用目录的绝对路径。该变量只在显式启用样例支持的 Debug 构建中生效。应用配置放在专用目录的 `StarryUnrealManager` 子目录，Fab WebView2 使用该目录下单独的配置文件夹，Horde 从专用目录读取 BuildConfiguration.xml。截图模式跳过自动引擎检测、通知注册、软件更新检查和 Horde 的自动系统查询。截图使用合成项目与引擎，只浏览界面。
+界面截图使用自包含 Debug x64 包。在上面的 MSBuild 参数中追加 `StarryFixture=true`，并在启动前把 `STARRYUNREALMANAGER_FIXTURE_PROFILE` 设为专用目录的绝对路径。该变量只在显式启用样例支持的 Debug 构建中生效。应用配置放在专用目录的 `StarryUnrealManager` 子目录，Fab WebView2 使用专用目录下的 `StarryUnrealManager\WebView2`，Horde 从专用目录读取 BuildConfiguration.xml。截图模式跳过自动引擎检测、通知注册、软件更新检查和 Horde 的自动系统查询。截图使用合成项目与引擎，只浏览界面。
 
 在常用窗口和最窄窗口（500 DIP）核对资产库工具条、卡片网格、下载中的卡片和一键入库进度。下载解析、分块调度和入库流程可以运行下面筛选的 .NET 测试；促销区解析的 DOM 测试使用合成页面，需要 Node.js 22 或更新版本和 Microsoft Edge。
 

@@ -20,13 +20,30 @@ internal static class FabWebSession
     internal static Uri LoginUri =>
         new("https://www.epicgames.com/id/login?redirectUrl=" + Uri.EscapeDataString(FabOAuthClient.CreateLoginRequest().LoginUri.AbsoluteUri));
 
+    private static string UserDataFolder => Path.Combine(ConfigBackupService.ConfigDirectory, "WebView2");
+
     internal static Task<CoreWebView2Environment> EnvironmentAsync()
     {
         if (_environment is not { IsFaulted: false, IsCanceled: false })
-            _environment = (RuntimeHelper.FixtureProfile is { } profile
-                ? CoreWebView2Environment.CreateWithOptionsAsync(null, Path.Combine(profile, "StarryUnrealManager.exe.WebView2"), null)
-                : CoreWebView2Environment.CreateAsync()).AsTask();
+            _environment = CreateEnvironmentAsync();
         return _environment;
+    }
+
+    private static async Task<CoreWebView2Environment> CreateEnvironmentAsync()
+    {
+        var folder = Directory.CreateDirectory(UserDataFolder);
+        return await CoreWebView2Environment.CreateWithOptionsAsync(null, folder.FullName, null);
+    }
+
+    internal static FabFailure InitializationFailure(Exception ex)
+    {
+        AppLogService.Error($"初始化 Fab WebView2 失败，EXE={Environment.ProcessPath}，用户数据目录={UserDataFolder}，HRESULT=0x{ex.HResult:X8}", ex, "Fab");
+        return new FabFailure((ex.HResult switch
+        {
+            unchecked((int)0x80070005) => "Fab_WebDataAccessDenied", // E_ACCESSDENIED
+            unchecked((int)0x80070002) or unchecked((int)0x8007064E) => "Fab_WebRuntimeMissing", // ERROR_FILE_NOT_FOUND / ERROR_PRODUCT_UNINSTALLED
+            _ => "Fab_WebInitializationFailed"
+        }).GetLocalized());
     }
 
     // Returns the authorization code Epic gives this profile, or null when the profile is not signed in to Epic.
@@ -200,14 +217,21 @@ internal static class FabWebSession
 
     internal static async Task<CoreWebView2Controller> CreateHiddenAsync(Microsoft.UI.Xaml.Window? host = null)
     {
-        var environment = await EnvironmentAsync();
-        var window = WinRT.Interop.WindowNative.GetWindowHandle(host ?? App.MainWindow);
-        var controller = await environment.CreateCoreWebView2ControllerAsync(CoreWebView2ControllerWindowReference.CreateFromWindowHandle((ulong)window));
-        controller.IsVisible = false;
-        // A desktop-sized viewport keeps Fab on its normal layout even though nobody sees this view.
-        controller.Bounds = new Rect(0, 0, 1280, 900);
-        controller.CoreWebView2.Settings.AreDefaultScriptDialogsEnabled = false;
-        return controller;
+        try
+        {
+            var environment = await EnvironmentAsync();
+            var window = WinRT.Interop.WindowNative.GetWindowHandle(host ?? App.MainWindow);
+            var controller = await environment.CreateCoreWebView2ControllerAsync(CoreWebView2ControllerWindowReference.CreateFromWindowHandle((ulong)window));
+            controller.IsVisible = false;
+            // A desktop-sized viewport keeps Fab on its normal layout even though nobody sees this view.
+            controller.Bounds = new Rect(0, 0, 1280, 900);
+            controller.CoreWebView2.Settings.AreDefaultScriptDialogsEnabled = false;
+            return controller;
+        }
+        catch (Exception ex)
+        {
+            throw InitializationFailure(ex);
+        }
     }
 
     internal static async Task<bool> NavigateAsync(CoreWebView2 web, Uri uri, TimeSpan timeout, CancellationToken token)

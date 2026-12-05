@@ -121,6 +121,21 @@
   <data name="Fab_SaveFolderError" xml:space="preserve">
     <value>无法保存 Fab 下载目录</value>
   </data>
+  <data name="Fab_WebOpenError" xml:space="preserve">
+    <value>无法打开 Fab 网页</value>
+  </data>
+  <data name="Fab_WebDataAccessDenied" xml:space="preserve">
+    <value>无法写入 WebView2 数据目录，请确认当前用户对该目录具有写入权限。</value>
+  </data>
+  <data name="Fab_WebRuntimeMissing" xml:space="preserve">
+    <value>找不到 WebView2 运行时，请安装 Microsoft Edge WebView2 运行时后重试。</value>
+  </data>
+  <data name="Fab_WebInitializationFailed" xml:space="preserve">
+    <value>WebView2 未能启动，请查看应用日志了解详情。</value>
+  </data>
+  <data name="Fab_WebNavigationFailed" xml:space="preserve">
+    <value>Fab 网页未能开始加载，请重新打开网页。</value>
+  </data>
   <data name="HordeConfig_Server.Header" xml:space="preserve">
     <value>Horde 服务器</value>
   </data>

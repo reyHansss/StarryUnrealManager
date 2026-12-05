@@ -86,15 +86,23 @@ public sealed partial class FabPage : Page
 
     private async Task InitWebAsync()
     {
-        await FabWebView.EnsureCoreWebView2Async(await FabWebSession.EnvironmentAsync());
-        FabWebView.CoreWebView2.NavigationCompleted += FabWeb_NavigationCompleted;
+        try
+        {
+            await FabWebView.EnsureCoreWebView2Async(await FabWebSession.EnvironmentAsync());
+            FabWebView.CoreWebView2.NavigationCompleted += FabWeb_NavigationCompleted;
+        }
+        catch (Exception ex)
+        {
+            throw FabWebSession.InitializationFailure(ex);
+        }
     }
 
     private async Task OpenWebAsync(Uri? address)
     {
+        var ready = EnsureWebAsync();
         try
         {
-            await EnsureWebAsync();
+            await ready;
             if (address is not null)
                 FabWebView.CoreWebView2.Navigate(address.AbsoluteUri);
             else if (FabWebView.Source is null || FabWebView.Source.AbsoluteUri == "about:blank")
@@ -102,9 +110,15 @@ public sealed partial class FabPage : Page
         }
         catch (Exception ex)
         {
-            _webReady = null;
+            if (ex is FabFailure)
+            {
+                if (ReferenceEquals(_webReady, ready))
+                    _webReady = null;
+                ShowWebError("Fab_WebOpenError".GetLocalized(), ex.Message);
+                return;
+            }
             AppLogService.Error("打开 Fab 网页失败", ex, "Fab");
-            ShowWebError("无法打开 Fab 网页", $"WebView2 没有启动（{ex.Message}），请确认已安装 Microsoft Edge WebView2 运行时。");
+            ShowWebError("Fab_WebOpenError".GetLocalized(), "Fab_WebNavigationFailed".GetLocalized());
         }
     }
 

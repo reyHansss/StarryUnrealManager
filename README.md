@@ -87,7 +87,7 @@ Starry Unreal Manager v2.0.0 实际运行截图，使用匿名样例配置。
 
 请从 [GitHub Releases](https://github.com/reyHansss/StarryUnrealManager/releases) 手动下载 v2 的 `StarryUnrealManager-v2.0.0-win-x64-Setup.exe`。已有安装版可以使用原安装目录运行安装包。免安装版请将 `StarryUnrealManager-v2.0.0-win-x64.zip` 解压到新目录，再运行 `StarryUnrealManager.exe`。
 
-v2 从新配置开始。主题和其他设置恢复默认，项目和引擎需重新添加，Fab 需重新登录。旧配置和旧 WebView2 目录仍留在原处。v1.x 到 v2.0.0 使用上述手动步骤。
+v2 从新配置开始。主题和其他设置恢复默认，项目和引擎需重新添加，Fab 需重新登录。Fab 网页数据保存在 `%LOCALAPPDATA%\StarryUnrealManager\WebView2`。旧配置和旧 WebView2 目录仍留在原处。v1.x 到 v2.0.0 使用上述手动步骤。
 
 ### 环境要求
 

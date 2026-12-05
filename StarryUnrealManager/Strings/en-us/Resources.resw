@@ -130,6 +130,21 @@
   <data name="Fab_SaveFolderError" xml:space="preserve">
     <value>Could not save the Fab download folder</value>
   </data>
+  <data name="Fab_WebOpenError" xml:space="preserve">
+    <value>Could not open the Fab website</value>
+  </data>
+  <data name="Fab_WebDataAccessDenied" xml:space="preserve">
+    <value>WebView2 could not write to its data folder, so check that your account has write permission.</value>
+  </data>
+  <data name="Fab_WebRuntimeMissing" xml:space="preserve">
+    <value>The WebView2 Runtime is missing, so install the Microsoft Edge WebView2 Runtime and try again.</value>
+  </data>
+  <data name="Fab_WebInitializationFailed" xml:space="preserve">
+    <value>See the application log for details on why WebView2 could not start.</value>
+  </data>
+  <data name="Fab_WebNavigationFailed" xml:space="preserve">
+    <value>Fab could not start loading, so reopen the web tab to try again.</value>
+  </data>
   <data name="HordeConfig_Server.Header" xml:space="preserve">
     <value>Horde server</value>
   </data>
