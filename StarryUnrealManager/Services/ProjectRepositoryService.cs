@@ -30,8 +30,16 @@ namespace StarryUnrealManager.Services
             }
 
             // 加载项目数据
-            _loadedData = await App.GetService<IProjectDataService>().LoadProjectsAsync();
+            var projects = await App.GetService<IProjectDataService>().LoadProjectsAsync();
 
+            // 引擎对象不存盘，读回后重新关联，项目页和主页才显示得出引擎名。
+            var factory = App.GetService<IProjectFactoryService>();
+            foreach (var project in projects)
+            {
+                await factory.AttachEngineAsync(project);
+            }
+
+            _loadedData = projects;
             _isDataLoaded = true; // 标记数据已加载
             OnPropertyChanged(nameof(LoadedData)); // 当 LoadedData 变化时，触发 PropertyChanged
             return _loadedData;

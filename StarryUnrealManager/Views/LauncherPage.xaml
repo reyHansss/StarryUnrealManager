@@ -229,7 +229,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <FontIcon Glyph="&#xE7F8;" />
-                                <TextBlock Text="{x:Bind EngineDisplayName}"
+                                <TextBlock Text="{x:Bind EngineDisplayName, Mode=OneWay}"
                                            Style="{ThemeResource CaptionTextBlockStyle}"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>

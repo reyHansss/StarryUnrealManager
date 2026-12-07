@@ -235,6 +235,7 @@ namespace StarryUnrealManager.Models
 
         // ╭─ 显示用派生属性（只读，配合 NotifyDerived 一次性刷新） ───────────╮
         [JsonIgnore] public string EngineDisplayName => GetEngineDisplayName();
+        [JsonIgnore] public string EngineSummary => GetEngineSummary();
         [JsonIgnore] public string DescriptionDisplay => GetDescription();
         [JsonIgnore] public string LastModifiedString => LastModified.ToString("yyyy年MM月dd日 HH:mm:ss");
         [JsonIgnore] public string ProjectSizeString => GetProjectSizeString();
@@ -257,6 +258,15 @@ namespace StarryUnrealManager.Models
             if (AssociatedEngine != null) return AssociatedEngine.DisplayName;
             if (!string.IsNullOrEmpty(EngineAssociation)) return $"UE {EngineAssociation}";
             return "未知引擎";
+        }
+
+        // 主页收藏用的一行「引擎名 · 版本」；找不到引擎时只有版本，引擎名本身就是版本时只写一次
+        public string GetEngineSummary()
+        {
+            var name = GetEngineDisplayName();
+            if (AssociatedEngine == null) return name;
+            var version = AssociatedEngine.GetDisplayVersion();
+            return string.Equals(name, version, StringComparison.OrdinalIgnoreCase) ? name : $"{name} · {version}";
         }
 
         public string GetProjectSizeString()
@@ -428,6 +438,7 @@ namespace StarryUnrealManager.Models
             }
 
             OnPropertyChanged(nameof(EngineDisplayName));
+            OnPropertyChanged(nameof(EngineSummary));
             OnPropertyChanged(nameof(DescriptionDisplay));
             OnPropertyChanged(nameof(LastModifiedString));
             OnPropertyChanged(nameof(ProjectSizeString));

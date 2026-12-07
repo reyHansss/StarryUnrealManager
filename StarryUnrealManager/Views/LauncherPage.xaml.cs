@@ -756,23 +756,15 @@ namespace StarryUnrealManager.Views
                     // 确实已删除的项目才移除；离线磁盘/网络盘上暂时不可达的项目保留原条目，避免误删。
                     if (PathUtils.IsGenuinelyMissing(p.ProjectPath)) continue;
 
-                    if (!File.Exists(p.ProjectPath))
-                    {
-                        freshList.Add(p);
-                        continue;
-                    }
-
-                    var fresh = await _factoryService.CreateAsync(p.ProjectPath);
+                    // 重新读 .uproject 后更新原条目，不换成新对象：收藏、最近使用和已算出的体积都只存在原条目上。
+                    var fresh = File.Exists(p.ProjectPath) ? await _factoryService.CreateAsync(p.ProjectPath) : null;
                     if (fresh != null)
                     {
-                        fresh.LastUsed = p.LastUsed;
-                        fresh.SetProjectSize(p.ProjectSize); // 沿用已算出的体积，避免刷新时重复全量扫描目录
-                        freshList.Add(fresh);
+                        p.UpdateFrom(fresh);
+                        p.RefreshThumbnail(includeGitStatus: false);
                     }
-                    else
-                    {
-                        freshList.Add(p);
-                    }
+
+                    freshList.Add(p);
                 }
 
                 LoadedProjects = freshList;

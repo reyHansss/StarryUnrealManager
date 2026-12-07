@@ -88,8 +88,8 @@
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
         <StackPanel>
-            <Grid ColumnDefinitions="*,Auto">
-                <Button x:Name="Header" Style="{StaticResource FabCardHeaderStyle}" Click="Header_Click">
+            <Button x:Name="Header" Style="{StaticResource FabCardHeaderStyle}" Click="Header_Click">
+                <Grid ColumnDefinitions="*,Auto">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                         <Border Width="96" Height="72" CornerRadius="6" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
                             <Grid>
@@ -107,13 +107,15 @@
                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                         </StackPanel>
                     </Grid>
-                </Button>
-                <Button x:Name="StoreButton" Grid.Column="1" Width="32" Height="32" Padding="0" Margin="0,0,10,0"
-                        VerticalAlignment="Center" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
-                        helpers:ButtonMotion.IsEnabled="True" Click="Store_Click">
-                    <FontIcon Glyph="&#xE719;" FontSize="16" />
-                </Button>
-            </Grid>
+                    <!-- 商店按钮在卡片头里面，悬停时整行一起变色；按钮自己接住点击，不会展开卡片。
+                         右边距 -4：和取消下载按钮一样离卡片右边 10 -->
+                    <Button x:Name="StoreButton" Grid.Column="1" Width="32" Height="32" Padding="0" Margin="14,0,-4,0"
+                            VerticalAlignment="Center" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" helpers:ButtonMotion.IsEnabled="True" Click="Store_Click">
+                        <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                    </Button>
+                </Grid>
+            </Button>
 
             <!-- 展开后的操作区。各状态叠在同一格里、垂直居中，最小高度让它们高度相近，换状态时卡片不跳 -->
             <Border x:Name="ActionArea" Visibility="Collapsed" Padding="14,12,14,14"

@@ -31,7 +31,7 @@
                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                         <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource BodyStrongTextBlockStyle}"
                                    TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{x:Bind EngineDisplayName}" Style="{StaticResource CaptionTextBlockStyle}"
+                        <TextBlock Text="{x:Bind EngineSummary, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
