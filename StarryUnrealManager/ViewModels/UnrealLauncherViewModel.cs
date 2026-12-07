@@ -123,7 +123,7 @@ namespace StarryUnrealManager.ViewModels
                 var info = new UnrealEngineInfo
                 {
                     EnginePath = engineRootPath,
-                    DisplayName = Path.GetFileName(engineRootPath)
+                    Name = Path.GetFileName(engineRootPath)
                 };
                 info.RefreshVersionInfo(); // 触发版本解析与校验
 

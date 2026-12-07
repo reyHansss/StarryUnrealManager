@@ -121,6 +121,9 @@
   <data name="Fab_SaveFolderError" xml:space="preserve">
     <value>无法保存 Fab 下载目录</value>
   </data>
+  <data name="Fab_ViewInStore" xml:space="preserve">
+    <value>在 Fab 商店查看</value>
+  </data>
   <data name="Fab_WebOpenError" xml:space="preserve">
     <value>无法打开 Fab 网页</value>
   </data>

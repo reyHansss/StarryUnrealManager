@@ -1,5 +1,6 @@
 using StarryUnrealManager.Helpers;
 using StarryUnrealManager.Services;
+using StarryUnrealManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -94,6 +95,16 @@ public sealed partial class FabPage : Page
         {
             throw FabWebSession.InitializationFailure(ex);
         }
+    }
+
+    void IFabCardHost.OpenListing(Guid id) => OpenListing(id);
+
+    private void OpenListing(Guid id)
+    {
+        if (id == Guid.Empty)
+            return;
+        ShowSection(web: true, openHome: false);
+        _ = OpenWebAsync(new Uri($"{FabWebSession.FabHome}listings/{id:D}"));
     }
 
     private async Task OpenWebAsync(Uri? address)

@@ -9,7 +9,7 @@ namespace StarryUnrealManager.Models
 {
     public class UnrealEngineInfo : INotifyPropertyChanged
     {
-        private string _displayName = string.Empty;
+        private string _name = string.Empty;
         private string _enginePath = string.Empty;
         private string _version = string.Empty;
         private string _fullVersion = string.Empty;
@@ -22,25 +22,47 @@ namespace StarryUnrealManager.Models
             set;
         } = Guid.NewGuid().ToString();
 
+        [JsonPropertyName("DisplayName")]
+        public string Name
+        {
+            get
+            {
+                var name = _name;
+                if (SourceFolderName is { Length: > 0 } folder)
+                {
+                    var suffix = " - " + folder;
+                    // Only strip a repeated run of the exact suffix the display getter used to save.
+                    if (name.EndsWith(suffix + suffix, StringComparison.Ordinal))
+                    {
+                        do { name = name[..^suffix.Length]; }
+                        while (name.EndsWith(suffix, StringComparison.Ordinal));
+                    }
+                }
+                return name;
+            }
+            set
+            {
+                _name = value ?? string.Empty;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(DisplayName));
+            }
+        }
+
+        [JsonIgnore]
         public string DisplayName
         {
             get
             {
-                if (IsSourceBuild)
-                {
-                    return _displayName + " - " + EnginePath.Substring(EnginePath.LastIndexOf('\\') + 1);
-                }
-                else
-                {
-                    return _displayName;
-                }
-            }
-            set
-            {
-                _displayName = value;
-                OnPropertyChanged();
+                var name = Name;
+                if (SourceFolderName is not { Length: > 0 } folder || name == folder)
+                    return name;
+
+                var suffix = " - " + folder;
+                return name.EndsWith(suffix, StringComparison.Ordinal) ? name : name + suffix;
             }
         }
+
+        private string? SourceFolderName => IsSourceBuild ? Path.GetFileName(EnginePath) : null;
 
         public string EnginePath
         {
@@ -195,9 +217,9 @@ namespace StarryUnrealManager.Models
                         FullVersion = buildVersionInfo.GetFullVersionString();
 
                         // 如果显示名称为空，自动生成
-                        if (string.IsNullOrWhiteSpace(DisplayName))
+                        if (string.IsNullOrWhiteSpace(Name))
                         {
-                            DisplayName = buildVersionInfo.GetDisplayVersionString();
+                            Name = buildVersionInfo.GetDisplayVersionString();
                         }
 
                         return;
@@ -249,9 +271,9 @@ namespace StarryUnrealManager.Models
                     Version = $"{major}.{minor}";
                     FullVersion = $"{major}.{minor}.{patch}";
 
-                    if (string.IsNullOrWhiteSpace(DisplayName))
+                    if (string.IsNullOrWhiteSpace(Name))
                     {
-                        DisplayName = $"UE {FullVersion}";
+                        Name = $"UE {FullVersion}";
                     }
                 }
             }
@@ -288,9 +310,9 @@ namespace StarryUnrealManager.Models
                 var versionPart = folderName.Replace("UE_", "").Replace("_", ".");
                 Version = versionPart;
 
-                if (string.IsNullOrWhiteSpace(DisplayName))
+                if (string.IsNullOrWhiteSpace(Name))
                 {
-                    DisplayName = $"UE {versionPart}";
+                    Name = $"UE {versionPart}";
                 }
             }
         }
@@ -323,6 +345,8 @@ namespace StarryUnrealManager.Models
                 _isSourceBuild = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(SourceStatusText));
+                OnPropertyChanged(nameof(Name));
+                OnPropertyChanged(nameof(DisplayName));
             }
         }
 

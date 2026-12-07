@@ -220,9 +220,7 @@ public sealed partial class FabPage
 
     private void ClaimOpen_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is not string { Length: > 0 } uid)
-            return;
-        ShowSection(web: true, openHome: false);
-        _ = OpenWebAsync(new Uri(new Uri(FabWebSession.FabHome), "listings/" + Uri.EscapeDataString(uid)));
+        if ((sender as FrameworkElement)?.Tag is string uid && Guid.TryParseExact(uid, "D", out var id))
+            OpenListing(id);
     }
 }

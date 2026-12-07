@@ -275,9 +275,24 @@ internal sealed class FabDownloadService
             }
             items.Add(new FabLibraryAsset(id, ns, Clip(title, 512) is { Length: > 0 } name ? name : "未命名资产",
                 Clip(seller, 512), Clip(FirstString(element, "listingType", "listing_type", "type"), 128).Trim(),
-                Clip(FirstString(element, "distributionMethod", "distribution_method"), 128).Trim(), Thumbnail(element), versions.ToArray()));
+                Clip(FirstString(element, "distributionMethod", "distribution_method"), 128).Trim(), Thumbnail(element), versions.ToArray(),
+                ReadListingId(element)));
         }
         return new FabLibraryPage(items.ToArray(), next);
+    }
+
+    private static Guid? ReadListingId(JsonElement item)
+    {
+        if (item.TryGetProperty("customAttributes", out var attributes) && attributes.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var attribute in attributes.EnumerateArray())
+            {
+                if (attribute.ValueKind == JsonValueKind.Object
+                    && Guid.TryParseExact(FirstString(attribute, "ListingIdentifier"), "D", out var id) && id != Guid.Empty)
+                    return id;
+            }
+        }
+        return null;
     }
 
     private static string Person(JsonElement element, string name) =>

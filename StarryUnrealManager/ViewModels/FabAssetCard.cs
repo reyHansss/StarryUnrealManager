@@ -15,6 +15,7 @@ internal interface IFabCardHost
     void Download(FabAssetCard card, FabProjectVersion version);
     void Cancel(FabAssetCard card);
     void OpenResult(FabAssetCard card);
+    void OpenListing(Guid id);
 }
 
 // One library asset on the Fab page. It outlives the card control that shows it, so a download keeps its progress while
@@ -140,7 +141,7 @@ public sealed class FabAssetCard : ObservableObject
     }
 
     private static bool Same(FabLibraryAsset a, FabLibraryAsset b) =>
-        a.Id == b.Id && a.Namespace == b.Namespace && a.Title == b.Title && a.Seller == b.Seller && a.ListingType == b.ListingType
+        a.Id == b.Id && a.ListingId == b.ListingId && a.Namespace == b.Namespace && a.Title == b.Title && a.Seller == b.Seller && a.ListingType == b.ListingType
         && a.DistributionMethod == b.DistributionMethod && a.Thumbnail == b.Thumbnail
         && a.Versions.Select(Key).SequenceEqual(b.Versions.Select(Key));
 

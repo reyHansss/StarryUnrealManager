@@ -1037,7 +1037,7 @@ namespace StarryUnrealManager.Views
             _displayNameTextBox = new TextBox
             {
                 PlaceholderText = "例如: Unreal Engine 5.3",
-                Text = _editingEngine?.DisplayName ?? ""
+                Text = _editingEngine?.Name ?? ""
             };
             panel.Children.Add(_displayNameTextBox);
 

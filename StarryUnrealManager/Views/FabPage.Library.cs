@@ -1,3 +1,4 @@
+using StarryUnrealManager.Helpers;
 using StarryUnrealManager.Services;
 using StarryUnrealManager.ViewModels;
 using Microsoft.UI.Dispatching;
@@ -40,7 +41,8 @@ public sealed partial class FabPage : IFabCardHost
                 ApplyLibrary(_cache.Items);
             UpdateAccount();
         }
-        await ConnectAsync();
+        if (RuntimeHelper.FixtureProfile is null)
+            await ConnectAsync();
     }
 
     private async Task ConnectAsync()

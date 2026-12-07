@@ -74,7 +74,8 @@ internal sealed record FabLibraryAsset(
     string ListingType,
     string DistributionMethod,
     string Thumbnail,
-    FabProjectVersion[] Versions);
+    FabProjectVersion[] Versions,
+    Guid? ListingId = null);
 
 // Fab lists engines as "UE_5.7"; cards show them newest first as "UE 5.7, 5.6".
 internal static class FabEngine

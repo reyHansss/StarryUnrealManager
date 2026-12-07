@@ -10,7 +10,7 @@ Fab 页有「资产库」和「网页」两个视图，在顶栏右侧切换；�
 
 工具条是一张卡片，和资产卡片同底色（跟随卡片不透明度设置）、同圆角，左右和卡片网格对齐。从左到右是搜索（名称、发布者）、类型筛选、引擎版本筛选、「x / y 项」计数，右端是一键入库、账号名和刷新；窗口不够宽时筛选换到第二行，仍在同一张卡片里，再窄时一键入库和账号只显示图标，名称留在提示文字里。类型和引擎版本只列出资产库里出现的值。账号名的菜单有 **打开下载目录** 和 **退出登录**：退出登录清除内存令牌、资产库缓存，以及网页配置文件里的 Cookie 和站点数据，下载进行中时不可用。
 
-卡片网格按至少 420 DIP 的卡片宽度自适应列数，按行虚拟化。卡片显示缩略图、标题、彩色分类标签、支持的 UE 版本（一行放不下时折叠成「+N」）和作者。点卡片展开下面的操作区：占满一行的版本下拉（工件 — UE 版本 [平台]，没选时写「选择要下载的版本」）和强调色 **下载**；下拉默认选最新的 UE 版本，工具条按引擎版本筛选时默认选支持该版本的那一项，点 **下载** 才开始。展开另一张卡片会收起其他没在下载的卡片。展开的卡片只是自己变高，同一行的其他卡片保持原样、顶端对齐。
+卡片网格按至少 420 DIP 的卡片宽度自适应列数，按行虚拟化。卡片显示缩略图、标题、彩色分类标签、支持的 UE 版本（一行放不下时折叠成「+N」）和作者。卡片右侧的 **在 Fab 商店查看** 按钮在应用内的 Fab 网页视图打开商品页。缺少商品 ID 时隐藏按钮。点卡片展开下面的操作区：占满一行的版本下拉（工件 — UE 版本 [平台]，没选时写「选择要下载的版本」）和强调色 **下载**；下拉默认选最新的 UE 版本，工具条按引擎版本筛选时默认选支持该版本的那一项，点 **下载** 才开始。展开另一张卡片会收起其他没在下载的卡片。展开的卡片只是自己变高，同一行的其他卡片保持原样、顶端对齐。
 
 ## 下载
 
@@ -62,7 +62,7 @@ msbuild .\StarryUnrealManager\StarryUnrealManager.csproj -restore -t:Publish `
   "-p:Configuration=Debug;Platform=x64;RuntimeIdentifier=win-x64;SelfContained=true;WindowsAppSDKSelfContained=true"
 ```
 
-界面截图使用自包含 Debug x64 包。在上面的 MSBuild 参数中追加 `StarryFixture=true`，并在启动前把 `STARRYUNREALMANAGER_FIXTURE_PROFILE` 设为专用目录的绝对路径。该变量只在显式启用样例支持的 Debug 构建中生效。应用配置放在专用目录的 `StarryUnrealManager` 子目录，Fab WebView2 使用专用目录下的 `StarryUnrealManager\WebView2`，Horde 从专用目录读取 BuildConfiguration.xml。截图模式跳过自动引擎检测、通知注册、软件更新检查和 Horde 的自动系统查询。截图使用合成项目与引擎，只浏览界面。
+界面截图使用自包含 Debug x64 包。在上面的 MSBuild 参数中追加 `StarryFixture=true`，并在启动前把 `STARRYUNREALMANAGER_FIXTURE_PROFILE` 设为专用目录的绝对路径。该变量只在显式启用样例支持的 Debug 构建中生效。应用配置放在专用目录的 `StarryUnrealManager` 子目录，Fab WebView2 使用专用目录下的 `StarryUnrealManager\WebView2`，Horde 从专用目录读取 BuildConfiguration.xml。截图模式跳过自动引擎检测、通知注册、软件更新检查和 Horde 的自动系统查询。Fab 在截图模式下从隔离配置读取资产库缓存，并跳过自动登录。截图使用合成项目与引擎，只浏览界面。
 
 在常用窗口和最窄窗口（500 DIP）核对资产库工具条、卡片网格、下载中的卡片和一键入库进度。下载解析、分块调度和入库流程可以运行下面筛选的 .NET 测试；促销区解析的 DOM 测试使用合成页面，需要 Node.js 22 或更新版本和 Microsoft Edge。
 

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using StarryUnrealManager.Helpers;
 using StarryUnrealManager.Services;
 using StarryUnrealManager.ViewModels;
 using Microsoft.UI.Xaml;
@@ -38,6 +39,9 @@ public sealed partial class FabAssetCardView : UserControl
     public FabAssetCardView()
     {
         InitializeComponent();
+        var storeLabel = "Fab_ViewInStore".GetLocalized();
+        AutomationProperties.SetName(StoreButton, storeLabel);
+        ToolTipService.SetToolTip(StoreButton, storeLabel);
         ActualThemeChanged += (_, _) => RenderBadges();
         ProgressPanel.SizeChanged += (_, e) =>
         {
@@ -111,6 +115,7 @@ public sealed partial class FabAssetCardView : UserControl
     private void RenderAsset(FabLibraryAsset asset)
     {
         _shown = asset;
+        StoreButton.Visibility = asset.ListingId is { } id && id != Guid.Empty ? Visibility.Visible : Visibility.Collapsed;
         TitleText.Text = asset.Title;
         ToolTipService.SetToolTip(TitleText, asset.Title);
         SellerText.Text = asset.Seller.Length == 0 ? "" : "作者 " + asset.Seller;
@@ -211,6 +216,12 @@ public sealed partial class FabAssetCardView : UserControl
     private void Thumbnail_Failed(object sender, ExceptionRoutedEventArgs e) => Thumbnail.Visibility = Visibility.Collapsed;
 
     private void Header_Click(object sender, RoutedEventArgs e) => _card?.Host.Toggle(_card);
+
+    private void Store_Click(object sender, RoutedEventArgs e)
+    {
+        if (_card is { } card && card.Asset.ListingId is { } id)
+            card.Host.OpenListing(id);
+    }
 
     private void VersionPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {

@@ -130,6 +130,9 @@
   <data name="Fab_SaveFolderError" xml:space="preserve">
     <value>Could not save the Fab download folder</value>
   </data>
+  <data name="Fab_ViewInStore" xml:space="preserve">
+    <value>View in Fab Store</value>
+  </data>
   <data name="Fab_WebOpenError" xml:space="preserve">
     <value>Could not open the Fab website</value>
   </data>

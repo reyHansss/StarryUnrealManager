@@ -88,25 +88,32 @@
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
         <StackPanel>
-            <Button x:Name="Header" Style="{StaticResource FabCardHeaderStyle}" Click="Header_Click">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                    <Border Width="96" Height="72" CornerRadius="6" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
-                        <Grid>
-                            <TextBlock x:Name="InitialText" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" AutomationProperties.AccessibilityView="Raw" />
-                            <Image x:Name="Thumbnail" Stretch="UniformToFill" ImageFailed="Thumbnail_Failed" AutomationProperties.AccessibilityView="Raw" />
-                        </Grid>
-                    </Border>
-                    <StackPanel x:Name="InfoPanel" Grid.Column="1" Spacing="5" VerticalAlignment="Center" SizeChanged="InfoPanel_SizeChanged">
-                        <TextBlock x:Name="TitleText" FontSize="15" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                        <StackPanel x:Name="BadgePanel" Orientation="Horizontal" Spacing="6" />
-                        <TextBlock x:Name="EnginesText" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock x:Name="SellerText" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                    </StackPanel>
-                </Grid>
-            </Button>
+            <Grid ColumnDefinitions="*,Auto">
+                <Button x:Name="Header" Style="{StaticResource FabCardHeaderStyle}" Click="Header_Click">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                        <Border Width="96" Height="72" CornerRadius="6" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+                            <Grid>
+                                <TextBlock x:Name="InitialText" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                <Image x:Name="Thumbnail" Stretch="UniformToFill" ImageFailed="Thumbnail_Failed" AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
+                        </Border>
+                        <StackPanel x:Name="InfoPanel" Grid.Column="1" Spacing="5" VerticalAlignment="Center" SizeChanged="InfoPanel_SizeChanged">
+                            <TextBlock x:Name="TitleText" FontSize="15" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            <StackPanel x:Name="BadgePanel" Orientation="Horizontal" Spacing="6" />
+                            <TextBlock x:Name="EnginesText" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock x:Name="SellerText" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button x:Name="StoreButton" Grid.Column="1" Width="32" Height="32" Padding="0" Margin="0,0,10,0"
+                        VerticalAlignment="Center" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}"
+                        helpers:ButtonMotion.IsEnabled="True" Click="Store_Click">
+                    <FontIcon Glyph="&#xE719;" FontSize="16" />
+                </Button>
+            </Grid>
 
             <!-- 展开后的操作区。各状态叠在同一格里、垂直居中，最小高度让它们高度相近，换状态时卡片不跳 -->
             <Border x:Name="ActionArea" Visibility="Collapsed" Padding="14,12,14,14"

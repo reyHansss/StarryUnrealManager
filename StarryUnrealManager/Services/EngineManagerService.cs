@@ -206,7 +206,7 @@ namespace StarryUnrealManager.Services
 
             var engineInfo = new UnrealEngineInfo
             {
-                DisplayName = displayName,
+                Name = displayName,
                 EnginePath = enginePath
             };
 
