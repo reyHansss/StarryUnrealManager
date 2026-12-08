@@ -94,7 +94,7 @@ public sealed partial class ShellPage : Page
             SetStatusDot(settings, App.GetService<AppUpdateService>().HasUpdate);
     }
 
-    // 所有页签的状态圆点同一个样式、同一个位置：展开时 InfoBadge 本来就在行右侧垂直居中、右边距一样，不加偏移；
+    // 所有页签的状态圆点同一个样式、同一个位置：展开时 InfoBadge 本来就在行右侧垂直居中、右边距一样，只再往右挪一点；
     // 收起时 InfoBadge 会贴到整行的右上角，离图标很远，这里挪到图标右上角
     private void SetStatusDot(NavigationViewItem item, bool visible)
     {
@@ -110,17 +110,17 @@ public sealed partial class ShellPage : Page
     private Thickness StatusDotMargin()
     {
         if (_paneExpanded)
-            return new Thickness(0);
+            return new Thickness(0, 0, -2, 0);
 
         // 收起时 InfoBadge 的容器贴在行内容区右上角，外边距 0,2,2,0；行内容区比侧栏窄 8（左右各 4 的边距），
-        // 图标在里面水平居中、在行高里垂直居中。圆点圆心落在图标右上角再往外 1 的位置，少压住一点图标的线条
+        // 图标在里面水平居中、在行高里垂直居中。圆点圆心落在图标右上角往右 3、往上 1 的位置，少压住一点图标的线条
         var dot = (double)Resources["SidebarDotSize"];
         var icon = (double)Resources["NavigationViewItemOnLeftIconBoxHeight"];
         var row = (double)Resources["NavigationViewItemOnLeftMinHeight"];
         var width = NavigationViewControl.CompactPaneLength - 8;
         var iconRight = (width + icon) / 2;
         var iconTop = (row - icon) / 2;
-        return new Thickness(0, iconTop - 1 - dot / 2 - 2, width - 2 - (iconRight + 1 + dot / 2), 0);
+        return new Thickness(0, iconTop - 1 - dot / 2 - 2, width - 2 - (iconRight + 3 + dot / 2), 0);
     }
 
     private IEnumerable<NavigationViewItem> NavigationItems() => NavigationViewControl.MenuItems
