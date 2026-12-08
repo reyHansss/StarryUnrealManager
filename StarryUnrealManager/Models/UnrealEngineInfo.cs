@@ -9,7 +9,6 @@ namespace StarryUnrealManager.Models
 {
     public class UnrealEngineInfo : INotifyPropertyChanged
     {
-        private string _name = string.Empty;
         private string _enginePath = string.Empty;
         private string _version = string.Empty;
         private string _fullVersion = string.Empty;
@@ -22,38 +21,12 @@ namespace StarryUnrealManager.Models
             set;
         } = Guid.NewGuid().ToString();
 
-        [JsonPropertyName("DisplayName")]
-        public string Name
-        {
-            get
-            {
-                var name = _name;
-                if (SourceFolderName is { Length: > 0 } folder)
-                {
-                    var suffix = " - " + folder;
-                    // Strip every copy of the folder suffix older versions saved with the name, even a single one.
-                    if (name.EndsWith(suffix, StringComparison.Ordinal))
-                    {
-                        do { name = name[..^suffix.Length]; }
-                        while (name.EndsWith(suffix, StringComparison.Ordinal));
-                        if (name.Length == 0)
-                            name = folder;
-                    }
-                }
-                return name;
-            }
-            set
-            {
-                _name = value ?? string.Empty;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(DisplayName));
-            }
-        }
-
+        /// <summary>
+        /// 引擎名，取引擎根目录的文件夹名，例如：UE_5.4
+        /// </summary>
         [JsonIgnore]
-        public string DisplayName => Name;
-
-        private string? SourceFolderName => IsSourceBuild ? Path.GetFileName(EnginePath) : null;
+        public string DisplayName =>
+            Path.GetFileName((EnginePath ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
 
         public string EnginePath
         {
@@ -63,6 +36,7 @@ namespace StarryUnrealManager.Models
                 _enginePath = value;
                 ValidateEngine();
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(DisplayName));
                 OnPropertyChanged(nameof(IsValid));
                 OnPropertyChanged(nameof(StatusText));
             }
@@ -193,21 +167,6 @@ namespace StarryUnrealManager.Models
 
         private void DetectVersion()
         {
-            ReadVersion();
-
-            // 没有名字的新引擎（自动检测、按 GUID 解析出来的）在这里起默认名：
-            // 源码版取文件夹名，启动器装的叫「UE 版本号」，读不到版本就先空着。
-            if (!string.IsNullOrWhiteSpace(Name))
-                return;
-            var version = string.IsNullOrEmpty(FullVersion) ? Version : FullVersion;
-            if (SourceFolderName is { Length: > 0 } folder)
-                Name = folder;
-            else if (!string.IsNullOrEmpty(version))
-                Name = $"UE {version}";
-        }
-
-        private void ReadVersion()
-        {
             try
             {
                 // 首先尝试读取 Build.version 文件
@@ -334,8 +293,6 @@ namespace StarryUnrealManager.Models
                 _isSourceBuild = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(SourceStatusText));
-                OnPropertyChanged(nameof(Name));
-                OnPropertyChanged(nameof(DisplayName));
             }
         }
 

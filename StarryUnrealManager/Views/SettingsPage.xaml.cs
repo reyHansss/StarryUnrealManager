@@ -1010,11 +1010,9 @@ namespace StarryUnrealManager.Views
     // 添加引擎对话框
     public sealed class AddEngineDialog : ContentDialog
     {
-        private TextBox _displayNameTextBox = null!;
         private TextBox _pathTextBox = null!;
         private readonly UnrealEngineInfo? _editingEngine;
 
-        public string EngineDisplayName => _displayNameTextBox?.Text ?? "";
         public string EnginePath => _pathTextBox?.Text ?? "";
 
         public AddEngineDialog(UnrealEngineInfo? editingEngine = null)
@@ -1031,15 +1029,6 @@ namespace StarryUnrealManager.Views
         private void CreateContent()
         {
             var panel = new StackPanel { Spacing = 15 };
-
-            // 显示名称
-            panel.Children.Add(new TextBlock { Text = "显示名称:" });
-            _displayNameTextBox = new TextBox
-            {
-                PlaceholderText = "例如: Unreal Engine 5.3",
-                Text = _editingEngine?.Name ?? ""
-            };
-            panel.Children.Add(_displayNameTextBox);
 
             // 引擎路径
             panel.Children.Add(new TextBlock { Text = "引擎路径:" });
@@ -1078,21 +1067,6 @@ namespace StarryUnrealManager.Views
                 if (!string.IsNullOrWhiteSpace(folderPath))
                 {
                     _pathTextBox!.Text = folderPath;
-
-                    // 如果显示名称为空，尝试从路径自动生成
-                    if (string.IsNullOrWhiteSpace(_displayNameTextBox!.Text))
-                    {
-                        var folderName = System.IO.Path.GetFileName(folderPath);
-                        if (folderName.StartsWith("UE_"))
-                        {
-                            var version = folderName.Replace("UE_", "").Replace("_", ".");
-                            _displayNameTextBox!.Text = $"Unreal Engine {version}";
-                        }
-                        else
-                        {
-                            _displayNameTextBox!.Text = folderName;
-                        }
-                    }
                 }
             }
             catch (Exception ex)

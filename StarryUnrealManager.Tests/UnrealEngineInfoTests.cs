@@ -1,3 +1,4 @@
+using System.Text.Json;
 using StarryUnrealManager.Models;
 
 namespace StarryUnrealManager.Tests;
@@ -7,29 +8,27 @@ public sealed class UnrealEngineInfoTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("ue-engine-name-").FullName;
 
     [Theory]
-    [InlineData("StarryUE", "StarryUE - StarryUE", "StarryUE")]
-    [InlineData("StarryUE", "StarryUE", "StarryUE")]
-    [InlineData("StarryUE", "StarryUE - StarryUE - StarryUE", "StarryUE")]
-    [InlineData("SourceTree", "Studio UE - SourceTree", "Studio UE")]
-    [InlineData("SourceTree", " - SourceTree", "SourceTree")]
-    public void ShowsSourceEngineNamesWithoutSavedFolderSuffixes(string folder, string saved, string expected)
+    [InlineData("StarryUE", true, "StarryUE - StarryUE")]
+    [InlineData("SourceTree", true, "Studio UE")]
+    [InlineData("UE_5.6", false, "UE 5.6.1")]
+    public void NamesEnginesAfterTheirFolderWhateverNameWasSaved(string folder, bool source, string saved)
     {
-        var engine = new UnrealEngineInfo { Name = saved, EnginePath = CreateEngine(folder, source: true) };
+        var json = JsonSerializer.Serialize(new { DisplayName = saved, EnginePath = CreateEngine(folder, source) });
+        var engine = JsonSerializer.Deserialize<UnrealEngineInfo>(json)!;
 
-        Assert.True(engine.IsSourceBuild);
-        Assert.Equal(expected, engine.Name);
-        Assert.Equal(expected, engine.DisplayName);
+        Assert.Equal(source, engine.IsSourceBuild);
+        Assert.Equal(folder, engine.DisplayName);
+        Assert.DoesNotContain("DisplayName", JsonSerializer.Serialize(engine));
     }
 
     [Theory]
-    [InlineData("StarryUE", true, "StarryUE")]
-    [InlineData("UE_5.6", false, "UE 5.6.1")]
-    public void NamesUnnamedSourceEnginesAfterTheFolderAndOthersAfterTheVersion(string folder, bool source, string expected)
+    [InlineData(@"\")]
+    [InlineData("/")]
+    public void NamesEnginesAfterTheirFolderWhenThePathEndsWithASeparator(string separator)
     {
-        var engine = new UnrealEngineInfo { EnginePath = CreateEngine(folder, source) };
+        var engine = new UnrealEngineInfo { EnginePath = CreateEngine("UE_5.6", source: false) + separator };
 
-        Assert.Equal(source, engine.IsSourceBuild);
-        Assert.Equal(expected, engine.Name);
+        Assert.Equal("UE_5.6", engine.DisplayName);
     }
 
     private string CreateEngine(string folder, bool source)

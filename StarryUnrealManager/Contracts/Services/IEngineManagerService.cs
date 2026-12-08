@@ -8,7 +8,7 @@ namespace StarryUnrealManager.Contracts.Services
     {
         Task LoadEngines();
         Task SaveEngines();
-        Task<UnrealEngineInfo> AddEngine(string displayName, string enginePath);
+        Task<UnrealEngineInfo> AddEngine(string enginePath);
         Task UpdateEngine(UnrealEngineInfo engine);
         Task RemoveEngine(UnrealEngineInfo engine);
         Task AutoDetectEngines();

@@ -192,7 +192,7 @@ namespace StarryUnrealManager.Services
         }
 
 
-        public async Task<UnrealEngineInfo> AddEngine(string displayName, string enginePath)
+        public async Task<UnrealEngineInfo> AddEngine(string enginePath)
         {
             if (string.IsNullOrWhiteSpace(enginePath))
                 throw new Exception("引擎路径不能为空");
@@ -206,7 +206,6 @@ namespace StarryUnrealManager.Services
 
             var engineInfo = new UnrealEngineInfo
             {
-                Name = displayName,
                 EnginePath = enginePath
             };
 
