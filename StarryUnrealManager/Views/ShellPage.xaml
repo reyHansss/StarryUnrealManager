@@ -13,6 +13,13 @@
             <x:Double x:Key="NavigationViewItemOnLeftMinHeight">44</x:Double>
             <x:Double x:Key="NavigationViewItemOnLeftIconBoxHeight">20</x:Double>
             <Thickness x:Key="NavigationViewItemContentPresenterMargin">-28,-1,8,-1</Thickness>
+            <!-- 页签右边的状态圆点（设置有更新、构建进行中、Fab 后台任务）都用这一个样式，颜色沿用 InfoBadge 的强调色；
+                 位置由 ShellPage.SetStatusDot 统一摆 -->
+            <x:Double x:Key="SidebarDotSize">10</x:Double>
+            <Style x:Key="SidebarStatusDotStyle" TargetType="InfoBadge">
+                <Setter Property="Width" Value="{StaticResource SidebarDotSize}" />
+                <Setter Property="Height" Value="{StaticResource SidebarDotSize}" />
+            </Style>
             <!-- 顶栏和侧栏不画底色，透出整窗那层磨砂玻璃（ChromeGlassBrush，在 Cards.xaml），两边是同一层，没有拼缝；
                  内容区的底色和壁纸由 ContentHost 自己画 -->
             <ResourceDictionary.ThemeDictionaries>

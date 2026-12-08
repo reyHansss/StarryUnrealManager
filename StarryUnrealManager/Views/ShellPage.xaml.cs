@@ -25,6 +25,7 @@ public sealed partial class ShellPage : Page
     private static readonly TimeSpan PaneMotion = TimeSpan.FromMilliseconds(200);
     private bool? _wasWide;
     private bool _userCollapsed;
+    private bool _paneExpanded;
     private string _pageSubtitle = string.Empty;
 
     public ShellViewModel ViewModel
@@ -48,12 +49,10 @@ public sealed partial class ShellPage : Page
         NavigationViewControl.PaneClosing += (_, _) => UpdatePaneLayout(false);
         PaneToggleChevrons.SizeChanged += (_, e) =>
             PaneToggleChevrons.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
-        // 构建在后台跑的时候，侧栏的「构建」上挂一个小圆点
-        PluginsBuildPage.BuildRunningChanged += running =>
-            PluginsBuildNavItem.InfoBadge = running ? new InfoBadge() : null;
-        // Fab 下载在后台跑的时候同样挂一个小圆点
-        FabPage.ActivityChanged += running =>
-            FabNavItem.InfoBadge = running ? new InfoBadge() : null;
+        // 构建在后台跑的时候，侧栏的「构建」上挂一个圆点
+        PluginsBuildPage.BuildRunningChanged += running => SetStatusDot(PluginsBuildNavItem, running);
+        // Fab 下载或入库在后台跑的时候同样挂一个
+        FabPage.ActivityChanged += running => SetStatusDot(FabNavItem, running);
         // 有新版本时侧栏的「设置」也挂一个，更新在「设置 → 关于」里
         App.GetService<AppUpdateService>().Changed += UpdateSettingsBadge;
 
@@ -92,8 +91,41 @@ public sealed partial class ShellPage : Page
     private void UpdateSettingsBadge()
     {
         if (NavigationViewControl.SettingsItem is NavigationViewItem settings)
-            settings.InfoBadge = App.GetService<AppUpdateService>().HasUpdate ? settings.InfoBadge ?? new InfoBadge() : null;
+            SetStatusDot(settings, App.GetService<AppUpdateService>().HasUpdate);
     }
+
+    // 所有页签的状态圆点同一个样式、同一个位置：展开时 InfoBadge 本来就在行右侧垂直居中、右边距一样，不加偏移；
+    // 收起时 InfoBadge 会贴到整行的右上角，离图标很远，这里挪到图标右上角
+    private void SetStatusDot(NavigationViewItem item, bool visible)
+    {
+        if (!visible)
+        {
+            item.InfoBadge = null;
+            return;
+        }
+        item.InfoBadge ??= new InfoBadge { Style = (Style)Resources["SidebarStatusDotStyle"] };
+        item.InfoBadge.Margin = StatusDotMargin();
+    }
+
+    private Thickness StatusDotMargin()
+    {
+        if (_paneExpanded)
+            return new Thickness(0);
+
+        // 收起时 InfoBadge 的容器贴在行内容区右上角，外边距 0,2,2,0；行内容区比侧栏窄 8（左右各 4 的边距），
+        // 图标在里面水平居中、在行高里垂直居中。圆点圆心落在图标右上角再往外 1 的位置，少压住一点图标的线条
+        var dot = (double)Resources["SidebarDotSize"];
+        var icon = (double)Resources["NavigationViewItemOnLeftIconBoxHeight"];
+        var row = (double)Resources["NavigationViewItemOnLeftMinHeight"];
+        var width = NavigationViewControl.CompactPaneLength - 8;
+        var iconRight = (width + icon) / 2;
+        var iconTop = (row - icon) / 2;
+        return new Thickness(0, iconTop - 1 - dot / 2 - 2, width - 2 - (iconRight + 1 + dot / 2), 0);
+    }
+
+    private IEnumerable<NavigationViewItem> NavigationItems() => NavigationViewControl.MenuItems
+        .Concat(NavigationViewControl.FooterMenuItems).Append(NavigationViewControl.SettingsItem)
+        .OfType<NavigationViewItem>();
 
     // 顶栏显示当前页的图标、标题、副标题和操作，页面里不再放大标题
     private void OnNavigated(object sender, NavigationEventArgs e)
@@ -129,6 +161,12 @@ public sealed partial class ShellPage : Page
         PaneToggleButton.Translation = new Vector3((float)toggleShift, 0, 0);
         PaneToggleChevrons.Rotation = expanded ? 0 : 180;
         BrandName.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        _paneExpanded = expanded;
+        foreach (var item in NavigationItems())
+        {
+            if (item.InfoBadge is { } dot)
+                dot.Margin = StatusDotMargin();
+        }
         var toggleLabel = expanded ? "收起侧栏" : "展开侧栏";
         ToolTipService.SetToolTip(PaneToggleButton, toggleLabel);
         AutomationProperties.SetName(PaneToggleButton, toggleLabel);
