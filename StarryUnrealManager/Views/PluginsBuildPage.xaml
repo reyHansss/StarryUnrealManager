@@ -293,7 +293,8 @@
                             </RadioButtons>
                         </Grid>
                         <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="8">
-                            <ComboBox x:Name="ModuleTarget" Header="Target" IsEditable="True" HorizontalAlignment="Stretch" />
+                            <ComboBox x:Name="ModuleTarget" Header="Target" IsEditable="True" HorizontalAlignment="Stretch"
+                                      SelectionChanged="ModuleTarget_Changed" TextSubmitted="ModuleTarget_Changed" />
                             <TextBox x:Name="ModulePlatform" Grid.Column="1" Header="目标平台" Text="Win64" />
                             <TextBox x:Name="ModuleMaxParallelActions" Grid.Column="2" Header="并发上限" Text="0"
                                      ToolTipService.ToolTip="0 表示使用 UBT 的默认并发设置" />

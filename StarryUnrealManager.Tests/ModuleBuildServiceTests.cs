@@ -22,7 +22,7 @@ public sealed class ModuleBuildServiceTests : IDisposable
         Assert.Equal(Path.Combine(current, "Engine", "Binaries", "DotNET", "UnrealBuildTool", "UnrealBuildTool.dll"), first.ArgumentList[0]);
         Assert.Equal(Path.GetDirectoryName(first.FileName), first.Environment["DOTNET_ROOT_X64"]);
         Assert.Equal(new[] { "UnrealEditor", "Win64", "Development", "-WaitMutex", "-IgnoreJunk",
-            "-MaxParallelActions=2", "-Module=Core+CoreUObject" }, first.ArgumentList.Skip(1));
+            "-MaxParallelActions=2", "-Module=Core", "-Module=CoreUObject" }, first.ArgumentList.Skip(1));
         Assert.StartsWith(other + Path.DirectorySeparatorChar, second.FileName);
         Assert.StartsWith(other + Path.DirectorySeparatorChar, second.ArgumentList[0]);
     }
@@ -51,6 +51,32 @@ public sealed class ModuleBuildServiceTests : IDisposable
 
         Assert.Equal(new[] { "Bundled", "Core" }, catalog.Modules.Select(module => module.Name));
         Assert.Equal("UnrealEditor", Assert.Single(catalog.Targets));
+    }
+
+    [Fact]
+    public void OffersOnlyModulesTheSelectedTargetCanBuild()
+    {
+        var engine = CreateEngine("Engine", "8.0.0", "8.0.300", "win-x64");
+        var source = Path.Combine(engine, "Engine", "Source");
+        void Rules(string relativePath, string content = "")
+        {
+            var path = Path.Combine(source, relativePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, content);
+        }
+        Rules(@"Runtime\Core\Core.Build.cs");
+        Rules(@"UnrealEditor.Target.cs");
+        Rules(@"Programs\ShaderCompileWorker\ShaderCompileWorker.Build.cs");
+        Rules(@"Programs\ShaderCompileWorker\ShaderCompileWorker.Target.cs");
+        Rules(@"ThirdParty\zlib\zlib.Build.cs", "Type = ModuleType.External;");
+        Rules(@"ThirdParty\nanosvg\nanosvg.Build.cs", "PrivateDependencyModuleNames.Add(\"Core\");");
+
+        var catalog = ModuleBuildService.LoadCatalog(engine, Path.Combine(_root, "Cache"));
+        string[] Buildable(string target) =>
+            catalog.Modules.Where(module => catalog.CanBuild(module, target)).Select(module => module.Name).ToArray();
+
+        Assert.Equal(new[] { "Core", "nanosvg" }, Buildable("UnrealEditor"));
+        Assert.Equal(new[] { "Core", "nanosvg", "ShaderCompileWorker" }, Buildable("ShaderCompileWorker"));
     }
 
     [Fact]

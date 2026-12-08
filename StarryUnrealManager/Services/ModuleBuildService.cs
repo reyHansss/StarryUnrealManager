@@ -9,12 +9,16 @@ using StarryUnrealManager.Helpers;
 
 namespace StarryUnrealManager.Services;
 
-public sealed class BuildModule(string name, string rulesPath) : ObservableObject
+public sealed class BuildModule(string name, string rulesPath, bool isProgram = false, bool isExternal = false) : ObservableObject
 {
     private bool _isSelected;
 
     public string Name { get; } = name;
     public string RulesPath { get; } = rulesPath;
+    // Engine/Source/Programs 下的程序模块，只有程序 Target 编得了
+    public bool IsProgram { get; } = isProgram;
+    // ThirdParty 下的外部库模块没有编译产物，哪个 Target 都编不了
+    public bool IsExternal { get; } = isExternal;
     [JsonIgnore]
     public bool IsSelected
     {
@@ -23,7 +27,12 @@ public sealed class BuildModule(string name, string rulesPath) : ObservableObjec
     }
 }
 
-internal record ModuleCatalog(IReadOnlyList<BuildModule> Modules, IReadOnlyList<string> Targets);
+internal record ModuleCatalog(IReadOnlyList<BuildModule> Modules, IReadOnlyList<string> Targets, IReadOnlyList<string> ProgramTargets)
+{
+    // 勾了所选 Target 编不了的模块，UBT 会报 Unable to find output items for module，整次编译失败
+    internal bool CanBuild(BuildModule module, string target) =>
+        !module.IsExternal && (!module.IsProgram || ProgramTargets.Contains(target, StringComparer.OrdinalIgnoreCase));
+}
 
 internal static partial class ModuleBuildService
 {
@@ -46,7 +55,8 @@ internal static partial class ModuleBuildService
             try
             {
                 var cached = JsonSerializer.Deserialize<ModuleCatalog>(File.ReadAllText(cacheFile));
-                if (cached is { Modules: not null, Targets: not null } &&
+                // 旧版缓存没有 ProgramTargets，也没标出程序模块和外部库，重新扫描
+                if (cached is { Modules: not null, Targets: not null, ProgramTargets: not null } &&
                     cached.Modules.All(module => module is { Name.Length: > 0, RulesPath.Length: > 0 }) &&
                     cached.Targets.All(target => !string.IsNullOrEmpty(target)))
                     return cached;
@@ -72,17 +82,38 @@ internal static partial class ModuleBuildService
     private static ModuleCatalog Scan(string engine)
     {
         var source = Path.Combine(engine, "Source");
+        var programs = Path.Combine(source, "Programs") + Path.DirectorySeparatorChar;
         var moduleRoots = new[] { source, Path.Combine(engine, "Plugins") };
         var modules = moduleRoots.SelectMany(root => FindRules(root, "*.Build.cs"))
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(path => new BuildModule(Path.GetFileName(path)[..^".Build.cs".Length], path))
-            .Where(module => module.Name != "PLUGIN_NAME" && Identifier().IsMatch(module.Name))
+            .Select(path => (Path: path, Name: Path.GetFileName(path)[..^".Build.cs".Length]))
+            .Where(rules => rules.Name != "PLUGIN_NAME" && Identifier().IsMatch(rules.Name))
+            .Select(rules => new BuildModule(rules.Name, rules.Path,
+                rules.Path.StartsWith(programs, StringComparison.OrdinalIgnoreCase), IsExternalLibrary(engine, rules.Path)))
             .OrderBy(module => module.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        var targets = FindRules(source, "*.Target.cs")
+        var targetFiles = FindRules(source, "*.Target.cs").ToArray();
+        string[] TargetNames(IEnumerable<string> files) => files
             .Select(path => Path.GetFileName(path)[..^".Target.cs".Length])
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
-        return new ModuleCatalog(modules, targets);
+        return new ModuleCatalog(modules, TargetNames(targetFiles),
+            TargetNames(targetFiles.Where(path => path.StartsWith(programs, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    // ThirdParty 下的 C++ 模块（如 nanosvg）被引用时照样会编译，只排除声明为 ModuleType.External 的外部库
+    private static bool IsExternalLibrary(string engine, string rulesPath)
+    {
+        if (!Path.GetRelativePath(engine, rulesPath).Split(Path.DirectorySeparatorChar)
+                .Contains("ThirdParty", StringComparer.OrdinalIgnoreCase))
+            return false;
+        try
+        {
+            return File.ReadAllText(rulesPath).Contains("ModuleType.External", StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     internal static ProcessStartInfo CreateCommand(string engineRoot, string target, string platform,
@@ -105,7 +136,8 @@ internal static partial class ModuleBuildService
         var arguments = new List<string> { ubt, target, platform, configuration, "-WaitMutex", "-IgnoreJunk" };
         if (maxParallelActions > 0)
             arguments.Add($"-MaxParallelActions={maxParallelActions}");
-        arguments.Add("-Module=" + string.Join('+', modules));
+        // 5.7 及更早的 UBT 不认 -Module=A+B，会当成一个叫 A+B 的模块；每个模块单独写一个，各版本都认
+        arguments.AddRange(modules.Select(name => "-Module=" + name));
 
         return CreateStartInfo(dotnet, Path.Combine(engine, "Source"), arguments);
     }

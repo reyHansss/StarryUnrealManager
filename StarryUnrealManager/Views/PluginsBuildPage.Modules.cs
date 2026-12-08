@@ -145,6 +145,23 @@ public sealed partial class PluginsBuildPage
 
     private void ModuleFilter_Changed(object sender, RoutedEventArgs e) => UpdateModuleFilter();
 
+    // 换了 Target，能编的模块跟着变；选中项变化时 Text 还没跟上，排到下一轮再读
+    private void ModuleTarget_Changed(object sender, object e)
+    {
+        CommandPreviewPanel.Visibility = Visibility.Collapsed;
+        DispatcherQueue.TryEnqueue(UpdateModuleFilter);
+    }
+
+    private IEnumerable<BuildModule> BuildableModules
+    {
+        get
+        {
+            var catalog = _moduleCatalog!;
+            var target = ModuleTarget.Text.Trim();
+            return catalog.Modules.Where(module => catalog.CanBuild(module, target));
+        }
+    }
+
     private void ModuleFilter_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) =>
         UpdateModuleFilter();
 
@@ -164,7 +181,7 @@ public sealed partial class PluginsBuildPage
 
         var filter = ModuleFilter.Text.Trim();
         var selectedOnly = ModuleSelectedOnly.IsOn;
-        var visibleModules = _moduleCatalog.Modules.Where(module => (!selectedOnly || module.IsSelected)
+        var visibleModules = BuildableModules.Where(module => (!selectedOnly || module.IsSelected)
             && module.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
         ModuleList.ItemsSource = visibleModules;
         UpdateModuleCount(visibleModules.Length);
@@ -172,10 +189,10 @@ public sealed partial class PluginsBuildPage
 
     private void UpdateModuleCount(int visibleCount)
     {
-        var modules = _moduleCatalog!.Modules;
+        var modules = BuildableModules.ToArray();
         ModuleSelectedCount.Text = $"已选 {modules.Count(module => module.IsSelected)} 个";
-        ModuleScanStatus.Text = visibleCount == modules.Count
-            ? $" · 共 {modules.Count} 个" : $" · 显示 {visibleCount} / {modules.Count} 个";
+        ModuleScanStatus.Text = visibleCount == modules.Length
+            ? $" · 共 {modules.Length} 个" : $" · 显示 {visibleCount} / {modules.Length} 个";
         ModuleListEmpty.Visibility = visibleCount == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -188,7 +205,8 @@ public sealed partial class PluginsBuildPage
             throw new InvalidOperationException("并发上限应为非负整数。");
 
         var configuration = ModuleConfiguration.SelectedItem as string ?? "Development";
-        var selectedModules = _moduleCatalog.Modules.Where(module => module.IsSelected).Select(module => module.Name);
+        // 换 Target 后藏起来的已选模块不带进命令
+        var selectedModules = BuildableModules.Where(module => module.IsSelected).Select(module => module.Name);
         var command = ModuleBuildService.CreateCommand(engine.EnginePath, ModuleTarget.Text.Trim(), ModulePlatform.Text.Trim(),
             configuration, maxParallelActions, selectedModules);
         return (engine, command);
