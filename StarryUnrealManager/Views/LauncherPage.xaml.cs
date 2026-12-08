@@ -830,30 +830,30 @@ namespace StarryUnrealManager.Views
                 XamlRoot = this.XamlRoot,
             };
 
-            // ✅ 关键：放宽对话框自身的模板宽度限制
-            dlg.Resources["ContentDialogMinWidth"] = 780d;
+            // ✅ 关键：放宽对话框自身的模板宽度限制；窗口比这还窄时跟着窗口缩，不然两边超出窗口
+            dlg.Resources["ContentDialogMinWidth"] = Math.Min(780d, XamlRoot.Size.Width - 48);
             dlg.Resources["ContentDialogMaxWidth"] = 1000d;
-            dlg.Resources["ContentDialogMaxHeight"] = 720d;
+            // 高度只受窗口限制，放得下就整页显示
+            dlg.Resources["ContentDialogMaxHeight"] = XamlRoot.Size.Height - 48;
 
+            // 对话框的内容区自己不滚动，超出的部分直接裁掉。原来外层是 StackPanel、详情滚动区固定限高 480，
+            // 头部加 480 比对话框内容区高，滚动区下沿被裁掉：最后一行只露一半，滚到底也看不全。
+            // 现在头部固定，详情放进占满剩余高度的滚动区
             // ❗不要再给内容 root 设 MaxWidth（会再次被卡住）
-            var root = new StackPanel
-            {
-                Spacing = 8,
-                HorizontalAlignment = HorizontalAlignment.Stretch
-                // 不要 Width/MaxWidth
-            };
+            var root = new Grid { RowSpacing = 8 };
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            // 头部 + 详情表格
-            var header = BuildHeader(p);
-            var detailsGrid = BuildDetailsGrid(p);
-
-            root.Children.Add(header);
-            root.Children.Add(new ScrollViewer
+            var details = new ScrollViewer
             {
-                Content = detailsGrid,
+                Content = BuildDetailsGrid(p),
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                MaxHeight = 480
-            });
+                // 给滚动条留出位置，不压住右侧文字
+                Padding = new Thickness(0, 0, 16, 0)
+            };
+            Grid.SetRow(details, 1);
+            root.Children.Add(BuildHeader(p));
+            root.Children.Add(details);
 
             dlg.Content = root;
             await dlg.ShowAsync();
@@ -861,12 +861,14 @@ namespace StarryUnrealManager.Views
 
         private FrameworkElement BuildHeader(ProjectInfo p)
         {
-            var header = new StackPanel
+            // 右边一列占满剩余宽度，窗口窄时描述能换行
+            var header = new Grid
             {
-                Orientation = Orientation.Horizontal,
-                Spacing = 12,
+                ColumnSpacing = 12,
                 Margin = new Thickness(0, 0, 0, 12)
             };
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             // 左：缩略图（优先 ProjectIconPath / ThumbnailPath，都是本地文件）
             var img = new Image
@@ -909,7 +911,8 @@ namespace StarryUnrealManager.Views
             {
                 Text = p.DisplayName,
                 FontSize = 18,
-                FontWeight = FontWeights.SemiBold
+                FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap
             });
 
             if (!string.IsNullOrWhiteSpace(p.DescriptionDisplay))
@@ -929,6 +932,7 @@ namespace StarryUnrealManager.Views
                 Foreground = new SolidColorBrush(Colors.Gray)
             });
 
+            Grid.SetColumn(titleStack, 1);
             header.Children.Add(titleStack);
             return header;
         }
