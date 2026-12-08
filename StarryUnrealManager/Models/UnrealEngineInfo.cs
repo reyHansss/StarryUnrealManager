@@ -31,11 +31,13 @@ namespace StarryUnrealManager.Models
                 if (SourceFolderName is { Length: > 0 } folder)
                 {
                     var suffix = " - " + folder;
-                    // Only strip a repeated run of the exact suffix the display getter used to save.
-                    if (name.EndsWith(suffix + suffix, StringComparison.Ordinal))
+                    // Strip every copy of the folder suffix older versions saved with the name, even a single one.
+                    if (name.EndsWith(suffix, StringComparison.Ordinal))
                     {
                         do { name = name[..^suffix.Length]; }
                         while (name.EndsWith(suffix, StringComparison.Ordinal));
+                        if (name.Length == 0)
+                            name = folder;
                     }
                 }
                 return name;
@@ -49,18 +51,7 @@ namespace StarryUnrealManager.Models
         }
 
         [JsonIgnore]
-        public string DisplayName
-        {
-            get
-            {
-                var name = Name;
-                if (SourceFolderName is not { Length: > 0 } folder || name == folder)
-                    return name;
-
-                var suffix = " - " + folder;
-                return name.EndsWith(suffix, StringComparison.Ordinal) ? name : name + suffix;
-            }
-        }
+        public string DisplayName => Name;
 
         private string? SourceFolderName => IsSourceBuild ? Path.GetFileName(EnginePath) : null;
 
