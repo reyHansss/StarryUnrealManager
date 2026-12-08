@@ -14,19 +14,31 @@ public sealed class UnrealEngineInfoTests : IDisposable
     [InlineData("SourceTree", " - SourceTree", "SourceTree")]
     public void ShowsSourceEngineNamesWithoutSavedFolderSuffixes(string folder, string saved, string expected)
     {
-        var engine = new UnrealEngineInfo { Name = saved, EnginePath = CreateSourceEngine(folder) };
+        var engine = new UnrealEngineInfo { Name = saved, EnginePath = CreateEngine(folder, source: true) };
 
         Assert.True(engine.IsSourceBuild);
         Assert.Equal(expected, engine.Name);
         Assert.Equal(expected, engine.DisplayName);
     }
 
-    private string CreateSourceEngine(string folder)
+    [Theory]
+    [InlineData("StarryUE", true, "StarryUE")]
+    [InlineData("UE_5.6", false, "UE 5.6.1")]
+    public void NamesUnnamedSourceEnginesAfterTheFolderAndOthersAfterTheVersion(string folder, bool source, string expected)
+    {
+        var engine = new UnrealEngineInfo { EnginePath = CreateEngine(folder, source) };
+
+        Assert.Equal(source, engine.IsSourceBuild);
+        Assert.Equal(expected, engine.Name);
+    }
+
+    private string CreateEngine(string folder, bool source)
     {
         var root = Directory.CreateDirectory(Path.Combine(_root, folder)).FullName;
-        var batchFiles = Directory.CreateDirectory(Path.Combine(root, "Engine", "Build", "BatchFiles"));
-        File.WriteAllText(Path.Combine(batchFiles.FullName, "RunUAT.bat"), "");
-        File.WriteAllText(Path.Combine(root, "Setup.bat"), "");
+        var build = Directory.CreateDirectory(Path.Combine(root, "Engine", "Build", "BatchFiles")).Parent!.FullName;
+        File.WriteAllText(Path.Combine(build, "BatchFiles", "RunUAT.bat"), "");
+        File.WriteAllText(Path.Combine(build, "Build.version"), """{"MajorVersion": 5, "MinorVersion": 6, "PatchVersion": 1}""");
+        File.WriteAllText(source ? Path.Combine(root, "Setup.bat") : Path.Combine(build, "InstalledBuild.txt"), "");
         return root;
     }
 

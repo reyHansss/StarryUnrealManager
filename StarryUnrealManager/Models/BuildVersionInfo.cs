@@ -75,13 +75,5 @@ namespace StarryUnrealManager.Models
         {
             return $"{MajorVersion}.{MinorVersion}";
         }
-
-        /// <summary>
-        /// 获取显示版本字符串，例如：UE 5.4.4
-        /// </summary>
-        public string GetDisplayVersionString()
-        {
-            return $"UE {GetFullVersionString()}";
-        }
     }
 }

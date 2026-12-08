@@ -193,6 +193,21 @@ namespace StarryUnrealManager.Models
 
         private void DetectVersion()
         {
+            ReadVersion();
+
+            // 没有名字的新引擎（自动检测、按 GUID 解析出来的）在这里起默认名：
+            // 源码版取文件夹名，启动器装的叫「UE 版本号」，读不到版本就先空着。
+            if (!string.IsNullOrWhiteSpace(Name))
+                return;
+            var version = string.IsNullOrEmpty(FullVersion) ? Version : FullVersion;
+            if (SourceFolderName is { Length: > 0 } folder)
+                Name = folder;
+            else if (!string.IsNullOrEmpty(version))
+                Name = $"UE {version}";
+        }
+
+        private void ReadVersion()
+        {
             try
             {
                 // 首先尝试读取 Build.version 文件
@@ -206,13 +221,6 @@ namespace StarryUnrealManager.Models
                         BuildVersionInfo = buildVersionInfo;
                         Version = buildVersionInfo.GetShortVersionString();
                         FullVersion = buildVersionInfo.GetFullVersionString();
-
-                        // 如果显示名称为空，自动生成
-                        if (string.IsNullOrWhiteSpace(Name))
-                        {
-                            Name = buildVersionInfo.GetDisplayVersionString();
-                        }
-
                         return;
                     }
                 }
@@ -261,11 +269,6 @@ namespace StarryUnrealManager.Models
 
                     Version = $"{major}.{minor}";
                     FullVersion = $"{major}.{minor}.{patch}";
-
-                    if (string.IsNullOrWhiteSpace(Name))
-                    {
-                        Name = $"UE {FullVersion}";
-                    }
                 }
             }
             catch
@@ -300,11 +303,6 @@ namespace StarryUnrealManager.Models
             {
                 var versionPart = folderName.Replace("UE_", "").Replace("_", ".");
                 Version = versionPart;
-
-                if (string.IsNullOrWhiteSpace(Name))
-                {
-                    Name = $"UE {versionPart}";
-                }
             }
         }
 
