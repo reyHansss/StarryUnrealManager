@@ -14,6 +14,7 @@ public sealed partial class PluginsBuildPage
     private string? _moduleCatalogEngine;
     private int _moduleLoadRevision;
     private readonly SemaphoreSlim _moduleLoadGate = new(1);
+    private IReadOnlyList<string> _staleEngineFiles = [];
 
     private bool IsModuleBuild => BuildKind.SelectedIndex == 1;
 
@@ -28,6 +29,7 @@ public sealed partial class PluginsBuildPage
         ModuleBuildPanel.Visibility = ModuleBuildConfiguration.Visibility = IsModuleBuild ? Visibility.Visible : Visibility.Collapsed;
         CommandPreviewPanel.Visibility = Visibility.Collapsed;
         BuildModeRadio_Checked(sender, e);
+        UpdateInstalledMarkerPanel();
         if (IsModuleBuild)
             _ = LoadModuleCatalogAsync();
     }
@@ -38,8 +40,77 @@ public sealed partial class PluginsBuildPage
             return;
 
         CommandPreviewPanel.Visibility = Visibility.Collapsed;
+        UpdateInstalledMarkerPanel();
         if (IsModuleBuild)
             _ = LoadModuleCatalogAsync();
+    }
+
+    // 只给源码引擎这个按钮：Epic 启动器装的引擎本来就该带构建版标记
+    private void UpdateInstalledMarkerPanel()
+    {
+        var root = GetSelectedEngine()?.EnginePath;
+        var sourceEngine = IsModuleBuild && !string.IsNullOrWhiteSpace(root) && InstalledBuildMarker.IsSourceEngine(root);
+        InstalledMarkerPanel.Visibility = sourceEngine ? Visibility.Visible : Visibility.Collapsed;
+        InstalledMarkerWarning.Visibility = sourceEngine && File.Exists(InstalledBuildMarker.MarkerPath(root!))
+            ? Visibility.Visible : Visibility.Collapsed;
+        ShowInstalledMarkerResult("");
+    }
+
+    private void ShowInstalledMarkerResult(string result)
+    {
+        InstalledMarkerResult.Text = result;
+        InstalledMarkerResult.Visibility = result.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ClearInstalledMarkerFlyout_Opening(object sender, object e)
+    {
+        var root = GetSelectedEngine()?.EnginePath;
+        _staleEngineFiles = string.IsNullOrWhiteSpace(root) ? [] : InstalledBuildMarker.FindStaleFiles(root);
+        ClearInstalledMarkerSummary.Text = _staleEngineFiles.Count == 0
+            ? "没有需要清除的文件。" : $"将删除{DescribeStaleFiles(_staleEngineFiles)}：";
+        ClearInstalledMarkerList.Text = string.Join(Environment.NewLine,
+            _staleEngineFiles.Select(path => Path.GetRelativePath(root!, path)));
+        ClearInstalledMarkerFiles.Visibility = _staleEngineFiles.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        // 构建进行中 UBT 正在用这些 Makefile
+        ConfirmClearInstalledMarkerButton.IsEnabled = _staleEngineFiles.Count > 0 && !_isBuildInProgress;
+    }
+
+    private async void ConfirmClearInstalledMarker_Click(object sender, RoutedEventArgs e)
+    {
+        ClearInstalledMarkerFlyout.Hide();
+        var engine = GetSelectedEngine();
+        var files = _staleEngineFiles;
+        if (engine is null || files.Count == 0 || _isBuildInProgress)
+            return;
+
+        var root = engine.EnginePath;
+        ClearInstalledMarkerButton.IsEnabled = false;
+        try
+        {
+            var failures = await Task.Run(() => InstalledBuildMarker.Delete(root, files));
+            foreach (var failure in failures)
+                WriteToTerminal($"清除失败：{failure}", TerminalMessageType.Error);
+            var result = failures.Count == 0
+                ? $"已删除{DescribeStaleFiles(files)}" : $"有 {failures.Count} 项没删掉，详情见构建终端";
+            WriteToTerminal($"{engine.DisplayName}：{result}",
+                failures.Count == 0 ? TerminalMessageType.Success : TerminalMessageType.Warning);
+
+            // 去掉标记后它就是源码版了，引擎列表里的标签跟着变
+            engine.RefreshSourceBuildFlag();
+            UpdateInstalledMarkerPanel();
+            ShowInstalledMarkerResult(result);
+        }
+        finally
+        {
+            ClearInstalledMarkerButton.IsEnabled = true;
+        }
+    }
+
+    private static string DescribeStaleFiles(IReadOnlyList<string> files)
+    {
+        var makefiles = files.Count(path => Path.GetFileName(path).Equals("Makefile.bin", StringComparison.OrdinalIgnoreCase));
+        var marker = files.Count > makefiles ? "构建版标记" : "";
+        return makefiles == 0 ? marker : marker.Length == 0 ? $" {makefiles} 个 Makefile" : $"{marker}和 {makefiles} 个 Makefile";
     }
 
     private async void ScanModules_Click(object sender, RoutedEventArgs e) =>

@@ -191,6 +191,38 @@
                             </ComboBox>
                         </StackPanel>
 
+                        <!-- 构建版标记：只在编译引擎模块、选中源码引擎时出现，点开先列出要删的文件 -->
+                        <controls:WrapPanel x:Name="InstalledMarkerPanel" HorizontalSpacing="12" VerticalSpacing="8"
+                                            Visibility="Collapsed">
+                            <Button x:Name="ClearInstalledMarkerButton" Content="清除构建版标记和缓存">
+                                <Button.Flyout>
+                                    <Flyout x:Name="ClearInstalledMarkerFlyout" Placement="BottomEdgeAlignedLeft"
+                                            Opening="ClearInstalledMarkerFlyout_Opening">
+                                        <StackPanel MaxWidth="400" Spacing="12">
+                                            <TextBlock x:Name="ClearInstalledMarkerSummary" TextWrapping="Wrap"
+                                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                            <ScrollViewer x:Name="ClearInstalledMarkerFiles" MaxHeight="180">
+                                                <TextBlock x:Name="ClearInstalledMarkerList" FontFamily="Consolas" FontSize="12"
+                                                           TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                            </ScrollViewer>
+                                            <TextBlock Text="编好的中间文件和二进制、ActionHistory、DerivedDataCache 都不动，下次编译会先重新生成 Makefile。"
+                                                       TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <Button x:Name="ConfirmClearInstalledMarkerButton" Content="删除"
+                                                    HorizontalAlignment="Right" MinWidth="80"
+                                                    Style="{ThemeResource AccentButtonStyle}"
+                                                    Click="ConfirmClearInstalledMarker_Click" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                            <TextBlock x:Name="InstalledMarkerWarning" VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Text="检测到构建版标记，直接编译会失败"
+                                       Foreground="{ThemeResource TerminalWarningBrush}" />
+                            <TextBlock x:Name="InstalledMarkerResult" VerticalAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </controls:WrapPanel>
+
                         <!-- 批量构建选择 -->
                         <StackPanel x:Name="BatchBuildPanel" Spacing="10" Visibility="Collapsed">
                             <TextBlock Text="选择要构建的引擎版本:"
