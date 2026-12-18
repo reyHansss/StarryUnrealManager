@@ -89,7 +89,7 @@
                 <Grid>
                     <!-- 缩略图 -->
                     <Border CornerRadius="12">
-                        <Image Source="{x:Bind ProjectIconPath}"
+                        <Image Source="{x:Bind ThumbnailPath, Mode=OneWay}"
                                Stretch="UniformToFill"
                                ImageFailed="ProjectImage_ImageFailed" />
                     </Border>
@@ -184,7 +184,7 @@
                             Width="120" Height="120"
                             CornerRadius="6"
                             Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
-                        <Image Source="{x:Bind ProjectIconPath}"
+                        <Image Source="{x:Bind ThumbnailPath, Mode=OneWay}"
                                Stretch="UniformToFill"
                                ImageFailed="ProjectImage_ImageFailed" />
                     </Border>
@@ -355,7 +355,7 @@
                             <Image Width="76"
                                    Height="76"
                                    Stretch="UniformToFill"
-                                   Source="{Binding ThumbnailUri}"
+                                   Source="{Binding ThumbnailPath}"
                                    ImageFailed="ProjectImage_ImageFailed"
                                    AutomationProperties.Name="{Binding DisplayName}" />
 

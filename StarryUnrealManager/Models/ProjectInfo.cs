@@ -215,23 +215,30 @@ namespace StarryUnrealManager.Models
 
         private long _gitFolderSize;
 
-        // 缩略图：Unpackaged 友好（file:///...）
-        [JsonIgnore]
-        public Uri? ThumbnailUri
+        // 缩略图：项目页卡片、主页收藏和项目详情都显示这一张，取法见 FindThumbnail，找不到时是默认占位图。
+        // 第一次显示时从项目目录现取，RefreshThumbnail 重新取；路径不存盘，图也不复制到应用自己的目录
+        [JsonIgnore] public string ThumbnailPath => _thumbnailPath ??= FindThumbnail(ProjectPath) ?? DefaultThumbnailPath;
+
+        private string? _thumbnailPath;
+
+        // 必须用 BaseDirectory 而不是 GetCurrentDirectory()：工作目录不等于安装目录，
+        // 文件选择器等操作都会改动它，占位图会在用户第一次选过文件之后失效。
+        public static string DefaultThumbnailPath => Path.Combine(AppContext.BaseDirectory, "Assets", "UnrealIcon.png");
+
+        /// <summary>
+        /// 和 UE 编辑器项目浏览器同一规则（SProjectBrowser.cpp 的 GetThumbnailForProject）：先取 .uproject 旁边同名的 png
+        /// （MyGame.uproject → MyGame.png，按项目文件名，不按文件夹名），没有再取 Saved/AutoScreenshot.png，都没有就是没图。
+        /// </summary>
+        public static string? FindThumbnail(string projectPath)
         {
-            get;
-            private set;
+            if (string.IsNullOrWhiteSpace(projectPath)) return null;
+
+            var named = Path.ChangeExtension(projectPath, ".png");
+            if (File.Exists(named)) return named;
+
+            var autoScreenshot = Path.Combine(Path.GetDirectoryName(projectPath) ?? string.Empty, "Saved", "AutoScreenshot.png");
+            return File.Exists(autoScreenshot) ? autoScreenshot : null;
         }
-
-        [JsonIgnore]
-        public string? ThumbnailPath
-        {
-            get;
-            private set;
-        } // 可选，保留兼容
-
-        // 旧接口：仍可用（默认取 Saved/AutoScreenshot.png）
-        [JsonIgnore] public string ProjectIconPath => Path.Combine(ProjectDirectory, "Saved", "AutoScreenshot.png");
 
         // ╭─ 显示用派生属性（只读，配合 NotifyDerived 一次性刷新） ───────────╮
         [JsonIgnore] public string EngineDisplayName => GetEngineDisplayName();
@@ -357,21 +364,11 @@ namespace StarryUnrealManager.Models
 
         public void RefreshThumbnail(bool includeGitStatus = true)
         {
-            if (!string.IsNullOrEmpty(ProjectDirectory))
+            // 图没变就不通知：项目页加载和刷新时每个项目都要刷一遍，通知了卡片会把同一张图重新加载一次
+            var path = FindThumbnail(ProjectPath) ?? DefaultThumbnailPath;
+            if (path != _thumbnailPath)
             {
-                var candidates = new[]
-                {
-                    Path.Combine(ProjectDirectory, "Saved", "AutoScreenshot.png"),
-                    Path.Combine(ProjectDirectory, "Saved", "Screenshots", "Screenshot.png"),
-                    Path.Combine(ProjectDirectory, "Content", "Splash", "Splash.png"),
-                    Path.Combine(ProjectDirectory, "Content", "UI", "Splash.png"),
-                    Path.Combine(ProjectDirectory, "thumbnail.png"),
-                    Path.Combine(ProjectDirectory, "screenshot.png")
-                };
-                var physical = candidates.FirstOrDefault(File.Exists);
-                ThumbnailUri = !string.IsNullOrEmpty(physical) ? new Uri(physical, UriKind.Absolute) : null;
-                ThumbnailPath = physical;
-                OnPropertyChanged(nameof(ThumbnailUri));
+                _thumbnailPath = path;
                 OnPropertyChanged(nameof(ThumbnailPath));
             }
 

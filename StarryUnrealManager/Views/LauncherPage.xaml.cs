@@ -870,7 +870,7 @@ namespace StarryUnrealManager.Views
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            // 左：缩略图（优先 ProjectIconPath / ThumbnailPath，都是本地文件）
+            // 左：缩略图（和卡片同一张，没有时是默认占位图）
             var img = new Image
             {
                 Width = 96,
@@ -878,19 +878,7 @@ namespace StarryUnrealManager.Views
                 Stretch = Stretch.UniformToFill
             };
             img.ImageFailed += ProjectImage_ImageFailed; // 你已有的兜底
-
-            string? imagePath = null;
-            if (!string.IsNullOrWhiteSpace(p.ProjectIconPath) && File.Exists(p.ProjectIconPath))
-                imagePath = p.ProjectIconPath;
-            else if (!string.IsNullOrWhiteSpace(p.ThumbnailPath) && File.Exists(p.ThumbnailPath))
-                imagePath = p.ThumbnailPath;
-
-            if (imagePath != null)
-            {
-                // 本地文件要用 file:/// URI
-                var uri = new Uri($"file:///{imagePath.Replace("\\", "/")}");
-                img.Source = new BitmapImage(uri);
-            }
+            img.Source = new BitmapImage(new Uri(p.ThumbnailPath));
 
             header.Children.Add(new Border
             {
@@ -1450,10 +1438,7 @@ namespace StarryUnrealManager.Views
             {
                 if (sender is Image img)
                 {
-                    // 必须用 BaseDirectory 而不是 GetCurrentDirectory()：工作目录不等于安装目录，
-                    // 文件选择器等操作都会改动它，占位图会在用户第一次选过文件之后失效。
-                    var path = Path.Combine(AppContext.BaseDirectory, "Assets", "UnrealIcon.png");
-                    img.Source = new BitmapImage(new Uri(path));
+                    img.Source = new BitmapImage(new Uri(ProjectInfo.DefaultThumbnailPath));
                 }
             }
             catch (Exception ex)

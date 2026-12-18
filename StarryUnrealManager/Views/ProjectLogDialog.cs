@@ -4,14 +4,23 @@ using System.Linq;
 using System.Threading.Tasks;
 using StarryUnrealManager.Models;
 using StarryUnrealManager.Services;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI;
 
 namespace StarryUnrealManager.Views
 {
     /// <summary>项目日志 / 崩溃查看器：左边列文件，右边看尾部内容。</summary>
     public static class ProjectLogDialog
     {
+        /// <summary>列表和日志这一行默认的高度，拖下沿的分隔条可以调，这次打开期间保持。</summary>
+        private const double DefaultLogHeight = 420;
+
+        private const double MinLogHeight = 120;
+
         public static async Task ShowAsync(XamlRoot xamlRoot, ProjectInfo project)
         {
             if (project == null || string.IsNullOrWhiteSpace(project.ProjectDirectory))
@@ -31,7 +40,6 @@ namespace StarryUnrealManager.Views
 
             var listView = new ListView
             {
-                Width = 300,
                 SelectionMode = ListViewSelectionMode.Single,
                 ItemsSource = entries.Select(e => new LogListItem(e)).ToList()
             };
@@ -51,8 +59,7 @@ namespace StarryUnrealManager.Views
             {
                 Content = contentBox,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Height = 420
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
 
             var openFolderButton = new Button { Content = "打开所在目录", IsEnabled = false };
@@ -105,13 +112,21 @@ namespace StarryUnrealManager.Views
                 }
             };
 
+            // 列表最宽 300，日志区占满剩下的宽度；窗口很窄时两边对半分，日志区不会被挤成一条缝
             var body = new Grid { ColumnSpacing = 12, RowSpacing = 8 };
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 300 });
             body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var listHost = new ScrollViewer { Content = listView, Height = 420 };
+            // 列表和日志这一行按星号分对话框剩下的高度，但不超过拖出来的高度；行里垫一块同样高的透明占位，
+            // 日志很短时也撑到这个高度。窗口太矮放不下时这一行跟着压缩，分隔条和按钮不会被挤出对话框
+            var logRow = new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MaxHeight = DefaultLogHeight };
+            var logSpacer = new Border { Height = DefaultLogHeight };
+            body.RowDefinitions.Add(logRow);
+            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            body.Children.Add(logSpacer);
+
+            var listHost = new ScrollViewer { Content = listView };
             Grid.SetColumn(listHost, 0);
             Grid.SetRow(listHost, 0);
             body.Children.Add(listHost);
@@ -120,8 +135,14 @@ namespace StarryUnrealManager.Views
             Grid.SetRow(scrollHost, 0);
             body.Children.Add(scrollHost);
 
+            var sizer = new LogSizer(() => logRow.ActualHeight,
+                height => logRow.MaxHeight = logSpacer.Height = Math.Max(MinLogHeight, height));
+            Grid.SetRow(sizer, 1);
+            Grid.SetColumnSpan(sizer, 2);
+            body.Children.Add(sizer);
+
             Grid.SetColumn(openFolderButton, 0);
-            Grid.SetRow(openFolderButton, 1);
+            Grid.SetRow(openFolderButton, 2);
             body.Children.Add(openFolderButton);
 
             var dialog = new ContentDialog
@@ -131,6 +152,11 @@ namespace StarryUnrealManager.Views
                 CloseButtonText = "关闭",
                 XamlRoot = xamlRoot
             };
+
+            // 对话框宽高都跟着窗口走，四周各留 24：日志区占满列表右边剩下的宽度，往下拖最多拖到窗口高度
+            dialog.Resources["ContentDialogMinWidth"] = xamlRoot.Size.Width - 48;
+            dialog.Resources["ContentDialogMaxWidth"] = xamlRoot.Size.Width - 48;
+            dialog.Resources["ContentDialogMaxHeight"] = xamlRoot.Size.Height - 48;
 
             // 默认选中最新一条，省掉用户一次点击。
             listView.SelectedIndex = 0;
@@ -151,6 +177,96 @@ namespace StarryUnrealManager.Views
                 return $"{prefix}{Entry.DisplayName}{Environment.NewLine}" +
                        $"{Entry.LastWriteTime:yyyy-MM-dd HH:mm}  ·  {ByteSizeFormatter.Format(Entry.SizeBytes)}";
             }
+        }
+
+        /// <summary>
+        /// 列表和日志下沿的分隔条：中间一个小把手，悬停时把手变深、光标变成上下箭头，按住上下拖调这一行的高矮。
+        /// </summary>
+        private sealed class LogSizer : Grid
+        {
+            private readonly Func<double> _currentHeight;
+            private readonly Action<double> _resize;
+            private readonly Border _grip;
+            private bool _hovering;
+            private bool _dragging;
+            private double _startY;
+            private double _startHeight;
+
+            public LogSizer(Func<double> currentHeight, Action<double> resize)
+            {
+                _currentHeight = currentHeight;
+                _resize = resize;
+
+                Height = 12;
+                // 透明背景让整条都接得住指针，不只是中间的把手
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+                ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.SizeNorthSouth);
+                ToolTipService.SetToolTip(this, "拖动调整日志区高度");
+                AutomationProperties.SetName(this, "调整日志区高度");
+
+                // 半透明的中灰在浅色和深色主题下都看得见
+                _grip = new Border
+                {
+                    Width = 48,
+                    Height = 4,
+                    CornerRadius = new CornerRadius(2),
+                    Background = new SolidColorBrush(Color.FromArgb(0xFF, 0x8A, 0x8A, 0x8A)),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Children.Add(_grip);
+                UpdateGrip();
+
+                PointerEntered += (_, _) =>
+                {
+                    _hovering = true;
+                    UpdateGrip();
+                };
+                PointerExited += (_, _) =>
+                {
+                    _hovering = false;
+                    UpdateGrip();
+                };
+                PointerPressed += (_, e) =>
+                {
+                    if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || !CapturePointer(e.Pointer))
+                    {
+                        return;
+                    }
+
+                    _dragging = true;
+                    _startY = e.GetCurrentPoint(null).Position.Y;
+                    _startHeight = _currentHeight();
+                    UpdateGrip();
+                    e.Handled = true;
+                };
+                PointerMoved += (_, e) =>
+                {
+                    if (!_dragging)
+                    {
+                        return;
+                    }
+
+                    // 对话框在窗口里上下居中，内容每高 2 DIP 下沿只往下走 1 DIP：按指针位移的两倍改高度，分隔条才跟得住指针
+                    _resize(_startHeight + 2 * (e.GetCurrentPoint(null).Position.Y - _startY));
+                    e.Handled = true;
+                };
+                PointerReleased += (_, e) =>
+                {
+                    if (_dragging)
+                    {
+                        ReleasePointerCapture(e.Pointer);
+                        e.Handled = true;
+                    }
+                };
+                PointerCaptureLost += (_, _) =>
+                {
+                    _dragging = false;
+                    UpdateGrip();
+                };
+            }
+
+            private void UpdateGrip() => _grip.Opacity = _hovering || _dragging ? 1 : 0.55;
         }
 
         private static async Task ShowMessageAsync(XamlRoot xamlRoot, string title, string message)

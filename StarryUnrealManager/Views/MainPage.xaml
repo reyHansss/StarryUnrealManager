@@ -26,7 +26,7 @@
             <Border Style="{StaticResource SubCardStyle}" Margin="0,0,0,8" Padding="10">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                     <Border Width="44" Height="44" CornerRadius="4">
-                        <Image Source="{x:Bind ProjectIconPath}" Stretch="UniformToFill" ImageFailed="ProjectImage_ImageFailed" />
+                        <Image Source="{x:Bind ThumbnailPath, Mode=OneWay}" Stretch="UniformToFill" ImageFailed="ProjectImage_ImageFailed" />
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                         <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource BodyStrongTextBlockStyle}"
