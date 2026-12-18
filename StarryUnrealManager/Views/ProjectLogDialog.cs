@@ -145,13 +145,20 @@ namespace StarryUnrealManager.Views
             Grid.SetRow(openFolderButton, 2);
             body.Children.Add(openFolderButton);
 
+            // 「关闭」放在这一行靠右，普通按钮宽：对话框自带的关闭按钮占底栏右半边，对话框跟着窗口变宽后会被拉得很长。
+            // 没有自带按钮时对话框照样按 Esc 关闭
+            var closeButton = new Button { Content = "关闭", MinWidth = 120, HorizontalAlignment = HorizontalAlignment.Right };
+            Grid.SetColumn(closeButton, 1);
+            Grid.SetRow(closeButton, 2);
+            body.Children.Add(closeButton);
+
             var dialog = new ContentDialog
             {
                 Title = $"{project.DisplayName} — 日志与崩溃记录",
                 Content = body,
-                CloseButtonText = "关闭",
                 XamlRoot = xamlRoot
             };
+            closeButton.Click += (_, _) => dialog.Hide();
 
             // 对话框宽高都跟着窗口走，四周各留 24：日志区占满列表右边剩下的宽度，往下拖最多拖到窗口高度
             dialog.Resources["ContentDialogMinWidth"] = xamlRoot.Size.Width - 48;
